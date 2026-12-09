@@ -13,7 +13,9 @@ export async function getVapidPublicKey() {
     }
     
     try {
-        const response = await fetch('/api/push/vapid_public_key');
+        const response = await fetch('/api/push/vapid_public_key', {
+            credentials: 'include',
+        });
         const data = await response.json();
         if (data.public_key) {
             vapidPublicKey = data.public_key;
@@ -104,7 +106,8 @@ export async function subscribeToPush(userName) {
     let subscription = await registration.pushManager.getSubscription();
     
     if (subscription) {
-      console.log('[Push] Уже есть подписка:', subscription);
+      console.log('[Push] Уже есть подписка, синхронизируем с сервером:', subscription);
+      await saveSubscription(userName, subscription);
       return subscription;
     }
     
@@ -171,6 +174,7 @@ async function saveSubscription(userName, subscription) {
   try {
     const response = await fetch('/api/push/subscribe', {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
       },
@@ -199,6 +203,7 @@ async function deleteSubscription(userName, endpoint) {
   try {
     const response = await fetch('/api/push/unsubscribe', {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
       },
@@ -244,7 +249,9 @@ function urlBase64ToUint8Array(base64String) {
  */
 export async function isPushEnabled(userName) {
   try {
-    const response = await fetch(`/api/users/settings?user_name=${encodeURIComponent(userName)}`);
+    const response = await fetch(`/api/users/settings?user_name=${encodeURIComponent(userName)}`, {
+      credentials: 'include',
+    });
     const settings = await response.json();
     return settings.push_enabled !== false;
   } catch (err) {

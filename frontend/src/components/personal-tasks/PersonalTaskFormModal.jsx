@@ -37,7 +37,7 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
   const loadUsers = async () => {
     setLoadingUsers(true);
     try {
-      const response = await fetch('/api/users');
+      const response = await fetch('/api/users', { credentials: 'include' });
       const data = await response.json();
       setUsers(data);
     } catch (err) {

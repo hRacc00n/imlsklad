@@ -1,64 +1,45 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Menu, Package, Sun, Moon } from 'lucide-react';
 import { getRoleLabel } from '../utils/roleUtils';
-import BurgerMenu from './BurgerMenu';
-import './Header.css';
 import NotificationsBell from './common/NotificationsBell';
 import { useAppContext } from '../contexts/AppContext';
 import { useAuth } from '../contexts/AuthContext';
-import axios from 'axios';
+import { useTheme } from '../contexts/ThemeContext';
+import './Header.css';
 
-function Header({ user, onLogout }) {
-  const [menuOpen, setMenuOpen] = useState(false);
+const ROUTE_TITLES = [
+  { match: (p) => p === '/', title: 'Обзор смены', subtitle: 'Операционная сводка и хабы' },
+  { match: (p) => p.startsWith('/hub/arrivals'), title: 'Поступления', subtitle: 'Приёмка и входные поставки' },
+  { match: (p) => p.startsWith('/hub/regions'), title: 'Регионы', subtitle: 'Региональные отгрузки' },
+  { match: (p) => p.startsWith('/hub/spb'), title: 'СПб', subtitle: 'Доставка по Санкт-Петербургу' },
+  { match: (p) => p.startsWith('/hub/invoices'), title: 'Счета', subtitle: 'Сверка и обработка счетов' },
+  { match: (p) => p.startsWith('/hub/airtraffic'), title: 'ЭйрТрафик', subtitle: 'Авианакладные и вылеты' },
+  { match: (p) => p.startsWith('/hub/tasks'), title: 'Личные задачи', subtitle: 'Контроль поручений и чек-листов' },
+  { match: (p) => p.startsWith('/hub/gallery'), title: 'Галерея отгрузок', subtitle: 'Фотоотчёты по городам' },
+  { match: (p) => p.startsWith('/news'), title: 'Новости', subtitle: 'Объявления и регламенты' },
+  { match: (p) => p.startsWith('/settings'), title: 'Настройки', subtitle: 'Уведомления и профиль' },
+  { match: (p) => p.startsWith('/admin'), title: 'Админ-панель', subtitle: 'Управление системой и правами' },
+];
+
+function Header({ user, roles = [], onOpenMenu }) {
   const { sse } = useAppContext();
   const { updateUserRole } = useAuth();
-  const [roles, setRoles] = useState([]);
+  const { resolvedTheme, toggleTheme } = useTheme();
+  const location = useLocation();
 
-  // Загружаем роли при монтировании
-  useEffect(() => {
-    const loadRoles = async () => {
-      try {
-        const response = await axios.get('/api/roles');
-        setRoles(response.data);
-      } catch (err) {
-        console.error('Ошибка загрузки ролей:', err);
-      }
-    };
-    loadRoles();
-  }, []);
-
-  // Подписка на SSE события для обновления роли
   useEffect(() => {
     const handleSSEEvent = (event) => {
       const data = event.detail;
-      console.log('[Header] SSE Event received:', data);
-      
-      // Если пришло событие обновления роли для текущего пользователя
-      if (data.type === 'user_role_updated') {
-        const { user_name, new_role } = data.data;
-        
-        // Проверяем, относится ли событие к текущему пользователю
-        if (user?.name === user_name) {
-          console.log(`[Header] Роль пользователя ${user_name} обновлена на: ${new_role}`);
-          
-          // Обновляем роли в состоянии
-          const loadRoles = async () => {
-            try {
-              const response = await axios.get('/api/roles');
-              setRoles(response.data);
-            } catch (err) {
-              console.error('Ошибка загрузки ролей:', err);
-            }
-          };
-          loadRoles();
-          
-          // Обновляем роль через контекст
+      if (data?.type === 'user_role_updated') {
+        const { user_name, new_role } = data.data || {};
+        if (user?.name === user_name && new_role) {
           updateUserRole(new_role);
-          
-          // Диспатчим событие для обновления задач в Dashboard
-          window.dispatchEvent(new CustomEvent('user-role-updated', { 
-            detail: { user_name, new_role } 
-          }));
+          window.dispatchEvent(
+            new CustomEvent('user-role-updated', {
+              detail: { user_name, new_role },
+            })
+          );
         }
       }
     };
@@ -67,72 +48,74 @@ function Header({ user, onLogout }) {
     return () => window.removeEventListener('sse-message', handleSSEEvent);
   }, [user, updateUserRole]);
 
-  // Подписка на событие обновления роли из других компонентов
-  useEffect(() => {
-    const handleRoleUpdate = (event) => {
-      const { new_role } = event.detail;
-      if (user) {
-        // Обновляем роль в отображении
-        // Компонент перерендерится автоматически, так как user изменился
-        console.log('[Header] Роль обновлена через событие:', new_role);
-      }
-    };
-
-    window.addEventListener('user-role-updated', handleRoleUpdate);
-    return () => window.removeEventListener('user-role-updated', handleRoleUpdate);
-  }, [user]);
-
-  const toggleMenu = () => setMenuOpen(!menuOpen);
-  const closeMenu = () => setMenuOpen(false);
-
   const getStatusInfo = () => {
-    switch (sse.status) {
+    switch (sse?.status) {
       case 'connected':
-        return { label: '🟢 Онлайн', class: 'sse-online' };
+        return { label: 'Онлайн', className: 'sse-online' };
       case 'connecting':
-        return { label: '🟡 Подключение...', class: 'sse-connecting' };
+        return { label: 'Подключение', className: 'sse-connecting' };
       case 'error':
-        return { label: '🔴 Ошибка', class: 'sse-error' };
+        return { label: 'Ошибка связи', className: 'sse-error' };
       default:
-        return { label: '⚫ Офлайн', class: 'sse-offline' };
+        return { label: 'Офлайн', className: 'sse-offline' };
     }
   };
 
   const statusInfo = getStatusInfo();
   const roleLabel = getRoleLabel(user?.role, roles);
+  const currentRoute =
+    ROUTE_TITLES.find((r) => r.match(location.pathname)) || ROUTE_TITLES[0];
 
   return (
     <header className="header">
       <div className="header-container">
-        <Link to="/" className="logo" onClick={closeMenu}>
-          <span className="logo-icon">📦</span>
-          <span className="logo-text">ИМЛ</span>
-        </Link>
+        <div className="header-left">
+          <Link to="/" className="header-mobile-brand">
+            <span className="header-mobile-logo">
+              <Package size={17} strokeWidth={2.3} />
+            </span>
+            <span className="header-mobile-name">IMLSKLAD</span>
+          </Link>
+
+          <div className="header-route-meta">
+            <h1 className="header-route-title">{currentRoute.title}</h1>
+            <span className="header-route-subtitle">{currentRoute.subtitle}</span>
+          </div>
+        </div>
 
         <div className="header-right">
-          <div className="sse-indicator" title={`SSE: ${statusInfo.label}`}>
-            <span className={`sse-dot ${statusInfo.class}`}></span>
+          <div className="sse-indicator" title={`Статус канала: ${statusInfo.label}`}>
+            <span className={`sse-dot ${statusInfo.className}`} />
             <span className="sse-label">{statusInfo.label}</span>
           </div>
 
+          <button
+            type="button"
+            className="header-theme-btn"
+            onClick={toggleTheme}
+            title={resolvedTheme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
+            aria-label={resolvedTheme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}
+          >
+            {resolvedTheme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+
           <NotificationsBell userName={user?.name} />
 
-          <div className="user-profile" onClick={toggleMenu}>
-            <span className="user-name-header">👋 {user?.name}</span>
-            <span className={`role-badge ${user?.role}`}>
-              {roleLabel}
-            </span>
-          </div>
+          <Link to="/settings" className="header-user-chip">
+            <span className="header-user-name">{user?.name}</span>
+            <span className="header-user-role">{roleLabel}</span>
+          </Link>
+
+          <button
+            type="button"
+            className="header-menu-btn"
+            onClick={onOpenMenu}
+            aria-label="Открыть меню"
+          >
+            <Menu size={20} />
+          </button>
         </div>
       </div>
-
-      <BurgerMenu 
-        user={user} 
-        onLogout={onLogout} 
-        isOpen={menuOpen} 
-        onClose={closeMenu} 
-        roles={roles} 
-      />
     </header>
   );
 }

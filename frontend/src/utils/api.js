@@ -1,15 +1,15 @@
 // Универсальный базовый URL для API
+// Локально запросы /api и /uploads проксируются через vite.config.js на localhost:5000,
+// на сервере — через Nginx. Это гарантирует корректную работу cookie-сессий.
 export const getApiBaseUrl = () => {
-  // Если мы на сервере — используем относительный путь
-  if (window.location.hostname === 'imlsklad.ru' || window.location.hostname === 'www.imlsklad.ru') {
-    return '';
-  }
-  // Если локально — используем localhost:5000
-  return 'http://localhost:5000';
+  return '';
 };
 
-// Универсальный axios (или fetch) с правильным baseURL
+// Универсальный fetch с отправкой cookie-сессии
 export const apiFetch = (url, options = {}) => {
   const baseUrl = getApiBaseUrl();
-  return fetch(`${baseUrl}${url}`, options);
+  return fetch(`${baseUrl}${url}`, {
+    credentials: 'include',
+    ...options,
+  });
 };

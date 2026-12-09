@@ -118,9 +118,15 @@ function HubPage({ config, hideCreateButton = false, customHeaderButton = null }
   const handleBack = () => navigate('/');
 
   const handlePhotoClick = (task, photoIndex) => {
-    if (!task.photos || task.photos.length === 0) return;
-    setGalleryPhotos(task.photos);
-    setGalleryIndex(photoIndex);
+    const photosList =
+      Array.isArray(task.photos) && task.photos.length > 0
+        ? task.photos
+        : task.image
+          ? [task.image]
+          : [];
+    if (photosList.length === 0) return;
+    setGalleryPhotos(photosList);
+    setGalleryIndex(photoIndex || 0);
     setGalleryOpen(true);
   };
 

@@ -63,7 +63,7 @@ function UsersPage({ user, onLogout }) {
       await axios.delete(`/api/users/${userId}`);
       loadUsers();
     } catch (err) {
-      alert('Ошибка при удалении');
+      alert(err.response?.data?.message || 'Ошибка при удалении');
     }
   };
 
@@ -189,7 +189,8 @@ function UsersPage({ user, onLogout }) {
               <div className="form-group">
                 <label>{editingUser ? 'Новый пароль (оставьте пустым, чтобы не менять)' : 'Пароль'}</label>
                 <input
-                  type="text"
+                  type="password"
+                  autoComplete="new-password"
                   value={formData.password}
                   onChange={e => setFormData({ ...formData, password: e.target.value })}
                   placeholder={editingUser ? 'Оставьте пустым' : 'Введите пароль'}

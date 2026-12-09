@@ -1,38 +1,40 @@
 # backend/services/sse_service.py
 import queue
 import time
-from threading import Lock
+from threading import RLock
+
 
 class SSEService:
     def __init__(self):
         self.clients = {}
-        self.lock = Lock()
+        self.lock = RLock()
         self.max_clients = 100
-    
+        self.max_queue_size = 200
+
     def add_client(self, client_id, queue_obj=None, user=None, ip=None):
         with self.lock:
-            # Проверяем, есть ли уже соединение от этого пользователя
+            # Проверяем, есть ли уже соединение от этого пользователя с того же IP
             existing_client = None
             for cid, data in self.clients.items():
                 if data.get('user') == user and data.get('ip') == ip:
                     existing_client = cid
                     break
-            
-            # Если есть существующее соединение - закрываем его
+
+            # Если есть существующее соединение — мягко закрываем его
             if existing_client:
                 print(f"[SSE] Closing duplicate connection for {user} (ID: {existing_client})")
                 try:
-                    self.clients[existing_client]['queue'].put({'type': 'close'})
-                except:
+                    self.clients[existing_client]['queue'].put_nowait({'type': 'close'})
+                except Exception:
                     pass
-                del self.clients[existing_client]
-            
+                self.clients.pop(existing_client, None)
+
             if len(self.clients) >= self.max_clients:
                 return None
-            
+
             if queue_obj is None:
-                queue_obj = queue.Queue()
-            
+                queue_obj = queue.Queue(maxsize=self.max_queue_size)
+
             self.clients[client_id] = {
                 'queue': queue_obj,
                 'user': user,
@@ -40,23 +42,28 @@ class SSEService:
                 'connected_at': time.time()
             }
             return queue_obj
-    
+
     def remove_client(self, client_id):
         with self.lock:
             if client_id in self.clients:
                 del self.clients[client_id]
                 return True
             return False
-    
+
     def broadcast(self, message):
-        """Отправить сообщение всем клиентам"""
+        """Отправить сообщение всем клиентам без блокировок"""
         with self.lock:
+            dead_clients = []
             for client_id, client_data in list(self.clients.items()):
                 try:
-                    client_data['queue'].put(message)
-                except:
-                    self.remove_client(client_id)
-    
+                    client_data['queue'].put_nowait(message)
+                except (queue.Full, Exception):
+                    dead_clients.append(client_id)
+
+            for client_id in dead_clients:
+                print(f"[SSE] Removing unresponsive client: {client_id}")
+                self.clients.pop(client_id, None)
+
     def get_all_connections(self):
         """Получить список всех подключений"""
         with self.lock:
@@ -69,17 +76,21 @@ class SSEService:
                 }
                 for client_id, data in self.clients.items()
             ]
-    
+
     def close_connection(self, client_id):
         """Принудительно закрыть соединение"""
         with self.lock:
-            if client_id in self.clients:
-                try:
-                    self.clients[client_id]['queue'].put({'type': 'close'})
-                except:
-                    pass
-                return True
-            return False
+            client_data = self.clients.get(client_id)
+            if not client_data:
+                return False
+            try:
+                client_data['queue'].put_nowait({'type': 'close'})
+            except queue.Full:
+                self.clients.pop(client_id, None)
+            except Exception:
+                self.clients.pop(client_id, None)
+            return True
 
-# Создаем глобальный экземпляр
+
+# Создаём глобальный экземпляр
 sse_service = SSEService()

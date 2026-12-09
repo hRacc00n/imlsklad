@@ -27,7 +27,7 @@
 
 .news-hub-btn-create {
   padding: 10px 24px;
-  background: #667eea;
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 10px;
@@ -38,7 +38,7 @@
 }
 
 .news-hub-btn-create:hover {
-  background: #5a6fd6;
+  background: #1d4ed8;
 }
 
 .news-hub-btn-back {
@@ -320,8 +320,8 @@
 .news-form-group input:focus,
 .news-form-group textarea:focus {
   outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .news-form-group textarea {
@@ -355,8 +355,8 @@
 
 .news-help-btn:hover {
   background: #eef2ff;
-  border-color: #667eea;
-  color: #667eea;
+  border-color: #2563eb;
+  color: #2563eb;
 }
 
 .news-help-box {
@@ -364,7 +364,7 @@
   padding: 12px 16px;
   border-radius: 8px;
   margin: 6px 0 10px 0;
-  border-left: 3px solid #667eea;
+  border-left: 3px solid #2563eb;
 }
 
 .news-help-box p {
@@ -422,7 +422,7 @@
 .news-form-submit {
   flex: 1;
   padding: 10px 24px;
-  background: #667eea;
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 8px;
@@ -433,7 +433,7 @@
 }
 
 .news-form-submit:hover {
-  background: #5a6fd6;
+  background: #1d4ed8;
 }
 
 .news-form-submit:disabled {

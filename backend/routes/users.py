@@ -1,163 +1,197 @@
-from flask import request, jsonify
-from services.user_service import get_all_users, save_users, find_user_by_id
-import json
+from flask import jsonify, request
+
+from services.user_service import get_all_users, save_users
+from utils.security import (
+    admin_required,
+    get_current_user,
+    hash_password,
+    is_current_user_admin,
+    login_required,
+)
+
 
 def register_users_routes(app):
-    
+
     @app.route('/api/users', methods=['GET'])
+    @login_required
     def get_users():
-        """Получить всех пользователей"""
+        """Получить список пользователей"""
         users = get_all_users()
-        # Скрываем пароли при отправке
+        is_admin = is_current_user_admin()
+
+        result = []
         for user in users:
-            user.pop('password', None)
-        return json.dumps(users, ensure_ascii=False), 200, {'Content-Type': 'application/json; charset=utf-8'}
-    
+            if is_admin:
+                safe_user = {k: v for k, v in user.items() if k != 'password'}
+            else:
+                safe_user = {
+                    'id': user.get('id'),
+                    'name': user.get('name'),
+                    'role': user.get('role', 'user'),
+                }
+            result.append(safe_user)
+
+        return jsonify(result), 200
+
     @app.route('/api/users', methods=['POST'])
+    @admin_required
     def create_user():
-        """Создать нового пользователя"""
-        data = request.get_json()
+        """Создать нового пользователя (только админ)"""
+        data = request.get_json(silent=True) or {}
+        name = str(data.get('name') or '').strip()
+        login_val = str(data.get('login') or '').strip()
+        password_val = str(data.get('password') or '')
+        role = str(data.get('role') or 'logist').strip()
+
+        if not name or not login_val or not password_val:
+            return jsonify({
+                'success': False,
+                'message': 'Заполните имя, логин и пароль'
+            }), 400
+
         users = get_all_users()
-        
-        # Проверка на существование логина
+
         for user in users:
-            if user['login'] == data['login']:
-                return json.dumps({
+            if user.get('login') == login_val:
+                return jsonify({
                     'success': False,
                     'message': 'Пользователь с таким логином уже существует'
-                }, ensure_ascii=False), 400, {'Content-Type': 'application/json; charset=utf-8'}
-        
-        # Новый ID
+                }), 400
+
         new_id = max([u['id'] for u in users]) + 1 if users else 1
-        
+
         new_user = {
             'id': new_id,
-            'name': data['name'],
-            'login': data['login'],
-            'password': data['password'],
-            'role': data.get('role', 'logist')
+            'name': name,
+            'login': login_val,
+            'password': hash_password(password_val),
+            'role': role,
         }
-        
+
         users.append(new_user)
         save_users(users)
-        
-        # Возвращаем без пароля
-        response_user = new_user.copy()
-        response_user.pop('password', None)
-        
-        return json.dumps({
+
+        response_user = {k: v for k, v in new_user.items() if k != 'password'}
+
+        return jsonify({
             'success': True,
             'user': response_user
-        }, ensure_ascii=False), 201, {'Content-Type': 'application/json; charset=utf-8'}
-    
+        }), 201
+
     @app.route('/api/users/<int:user_id>', methods=['PUT'])
+    @admin_required
     def update_user(user_id):
-        """Обновить пользователя"""
-        data = request.get_json()
+        """Обновить пользователя (только админ)"""
+        data = request.get_json(silent=True) or {}
         users = get_all_users()
-        
+
         for i, user in enumerate(users):
             if user['id'] == user_id:
-                # Обновляем поля
-                if 'name' in data:
-                    users[i]['name'] = data['name']
-                if 'login' in data:
-                    # Проверка на уникальность логина
+                if 'name' in data and str(data['name']).strip():
+                    users[i]['name'] = str(data['name']).strip()
+
+                if 'login' in data and str(data['login']).strip():
+                    new_login = str(data['login']).strip()
                     for other_user in users:
-                        if other_user['id'] != user_id and other_user['login'] == data['login']:
-                            return json.dumps({
+                        if other_user['id'] != user_id and other_user.get('login') == new_login:
+                            return jsonify({
                                 'success': False,
                                 'message': 'Логин уже используется'
-                            }, ensure_ascii=False), 400, {'Content-Type': 'application/json; charset=utf-8'}
-                    users[i]['login'] = data['login']
+                            }), 400
+                    users[i]['login'] = new_login
+
                 if 'password' in data and data['password']:
-                    users[i]['password'] = data['password']
-                if 'role' in data:
-                    users[i]['role'] = data['role']
-                
+                    users[i]['password'] = hash_password(str(data['password']))
+
+                if 'role' in data and data['role']:
+                    users[i]['role'] = str(data['role']).strip()
+
                 save_users(users)
-                
-                # Отправляем SSE событие о смене роли
+
                 from routes.sse import sse_publisher
                 sse_publisher.publish('user_role_updated', {
                     'user_name': users[i]['name'],
                     'new_role': users[i]['role']
                 })
-                
-                response_user = users[i].copy()
-                response_user.pop('password', None)
-                
-                return json.dumps({
+
+                response_user = {k: v for k, v in users[i].items() if k != 'password'}
+
+                return jsonify({
                     'success': True,
                     'user': response_user
-                }, ensure_ascii=False), 200, {'Content-Type': 'application/json; charset=utf-8'}
-        
-        return json.dumps({
+                }), 200
+
+        return jsonify({
             'success': False,
             'message': 'Пользователь не найден'
-        }, ensure_ascii=False), 404, {'Content-Type': 'application/json; charset=utf-8'}
-    
+        }), 404
+
     @app.route('/api/users/<int:user_id>', methods=['DELETE'])
+    @admin_required
     def delete_user(user_id):
-        """Удалить пользователя"""
+        """Удалить пользователя (только админ)"""
+        current_user = get_current_user()
+        if current_user and current_user.get('id') == user_id:
+            return jsonify({
+                'success': False,
+                'message': 'Нельзя удалить собственный аккаунт'
+            }), 400
+
         users = get_all_users()
-        
+
         for i, user in enumerate(users):
             if user['id'] == user_id:
-                # Нельзя удалить самого себя (опционально)
-                # Проверка через заголовок или тело запроса
                 deleted_user = users.pop(i)
                 save_users(users)
-                
-                return json.dumps({
+
+                return jsonify({
                     'success': True,
                     'message': f'Пользователь {deleted_user["name"]} удалён'
-                }, ensure_ascii=False), 200, {'Content-Type': 'application/json; charset=utf-8'}
-        
-        return json.dumps({
+                }), 200
+
+        return jsonify({
             'success': False,
             'message': 'Пользователь не найден'
-        }, ensure_ascii=False), 404, {'Content-Type': 'application/json; charset=utf-8'}
+        }), 404
 
-    # ===== GET: Получить настройки пользователя =====
     @app.route('/api/users/settings', methods=['GET'])
+    @login_required
     def get_user_settings():
-        user_name = request.args.get('user_name', '')
-        
-        if not user_name:
-            return jsonify({'error': 'user_name required'}), 400
-        
-        # Загружаем пользователей
-        from utils.file_loader import load_json, save_json
-        users = load_json('users.json')
-        
+        """Получить настройки текущего пользователя"""
+        current_user = get_current_user()
+        requested_name = request.args.get('user_name', '')
+
+        # Обычный пользователь может читать только свои настройки
+        target_name = current_user['name']
+        if is_current_user_admin() and requested_name:
+            target_name = requested_name
+
+        users = get_all_users()
         for user in users:
-            if user.get('name') == user_name:
-                settings = user.get('settings', {})
-                # Убеждаемся, что есть поле notifications_enabled
+            if user.get('name') == target_name:
+                settings = dict(user.get('settings', {}))
                 if 'notifications_enabled' not in settings:
                     settings['notifications_enabled'] = True
                 return jsonify(settings), 200
-        
+
         return jsonify({'error': 'User not found'}), 404
 
-    # ===== PUT: Сохранить настройки пользователя =====
     @app.route('/api/users/settings', methods=['PUT'])
+    @login_required
     def save_user_settings():
-        data = request.get_json()
-        user_name = data.get('user_name')
+        """Сохранить настройки текущего пользователя"""
+        current_user = get_current_user()
+        data = request.get_json(silent=True) or {}
         settings = data.get('settings', {})
-        
-        if not user_name:
-            return jsonify({'error': 'user_name required'}), 400
-        
-        from utils.file_loader import load_json, save_json
-        users = load_json('users.json')
-        
+
+        if not isinstance(settings, dict):
+            return jsonify({'error': 'Invalid settings format'}), 400
+
+        users = get_all_users()
         for i, user in enumerate(users):
-            if user.get('name') == user_name:
+            if user.get('id') == current_user['id']:
                 users[i]['settings'] = settings
-                save_json('users.json', users)
+                save_users(users)
                 return jsonify({'success': True}), 200
-        
+
         return jsonify({'error': 'User not found'}), 404

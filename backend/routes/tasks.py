@@ -11,6 +11,48 @@ from datetime import datetime, timedelta, timezone
 from routes.sse import sse_publisher
 from sqlalchemy import or_, func
 from services.notification_service import NotificationService
+from services.sla_service import get_overdue_days, is_order_from_previous_days
+from utils.security import (
+    admin_required,
+    check_rate_limit,
+    get_current_user,
+    is_current_user_admin,
+    login_required,
+)
+
+ACTION_LABELS = {
+    'created': 'Задача создана',
+    'taken': 'Взята в работу',
+    'reassigned': 'Переназначена',
+    'declined': 'Возвращена в новые',
+    'completed': 'Завершена',
+    'updated': 'Отредактирована',
+    'photos_added': 'Добавлены фото',
+    'error_added': 'Отмечена ошибка',
+}
+
+
+def _record_order_history(db, order_id, action, user=None, old_status=None, new_status=None, comment=None):
+    try:
+        uid = 0
+        if isinstance(user, dict) and user.get('id') is not None:
+            try:
+                uid = int(user.get('id'))
+            except (TypeError, ValueError):
+                uid = 0
+        entry = OrderHistory(
+            order_id=order_id,
+            user_id=uid,
+            action=action,
+            old_status=old_status,
+            new_status=new_status,
+            comment=comment,
+            created_at=datetime.utcnow(),
+        )
+        db.add(entry)
+    except Exception as e:
+        print(f"[History] Ошибка записи истории для задачи #{order_id}: {e}")
+
 
 def register_tasks_routes(app):
     
@@ -26,10 +68,11 @@ def register_tasks_routes(app):
         with get_db() as db:
             query = db.query(Order).filter(Order.type.in_(['arrival', 'receipt']))
             
+            
             # Поиск по полям (регистронезависимый через Python)
             if search:
                 search_terms = search.strip().split()
-                all_tasks = query.all()
+                all_tasks = query.order_by(Order.created_at.desc()).all()
                 
                 filtered_tasks = []
                 for task in all_tasks:
@@ -117,15 +160,13 @@ def register_tasks_routes(app):
 
     # ===== GET: Актуальные задачи для пользователя =====
     @app.route('/api/tasks/active', methods=['GET'])
+    @login_required
     def get_active_tasks():
         """Получить актуальные задачи для текущего пользователя"""
-        user_name = request.args.get('user_name', '')
-        user_role = request.args.get('user_role', '')
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 10, type=int)
-        
-        if not user_name:
-            return jsonify({'error': 'user_name required'}), 400
+        current_user = get_current_user()
+        user_name = current_user['name']
+        page = max(1, request.args.get('page', 1, type=int))
+        per_page = min(100, max(1, request.args.get('per_page', 10, type=int)))
         
         with get_db() as db:
             # 1. Получаем роль пользователя
@@ -142,16 +183,19 @@ def register_tasks_routes(app):
             if not user_data:
                 return jsonify({'error': 'User not found'}), 404
             
-            role_key = user_data.get('role', '')
+            role_key = str(user_data.get('role') or '').strip().lower()
             user_role_obj = None
             for r in roles:
-                if r.get('role_key') == role_key:
+                if (
+                    str(r.get('role_key') or '').strip().lower() == role_key
+                    or str(r.get('name') or '').strip().lower() == role_key
+                ):
                     user_role_obj = r
                     break
             
             # 2. Получаем хабы, к которым у пользователя есть доступ
             hub_ids = []
-            if user_role_obj and 'hub_access' in user_role_obj:
+            if user_role_obj and isinstance(user_role_obj.get('hub_access'), list):
                 hub_ids = user_role_obj['hub_access']
             
             # 3. Запрос к БД: невыполненные задачи
@@ -159,14 +203,22 @@ def register_tasks_routes(app):
             
             # Фильтр по хабам (если есть ограничения)
             if hub_ids:
-                hubs = load_json('hubs.json')
-                hub_keys = []
+                hubs = load_json('hubs.json') or []
+                hub_id_strs = {str(x).strip().lower() for x in hub_ids}
+                hub_keys = set()
                 for hub in hubs:
-                    if hub['id'] in hub_ids:
-                        hub_keys.append(hub['key'])
+                    h_id_str = str(hub.get('id', '')).strip().lower()
+                    h_key = str(hub.get('key', '')).strip().lower()
+                    if h_id_str in hub_id_strs or h_key in hub_id_strs:
+                        if h_key in ('arrival', 'arrivals'):
+                            hub_keys.update(['arrival', 'receipt'])
+                        elif h_key in ('air_traffic', 'airtraffic'):
+                            hub_keys.add('air_traffic')
+                        elif h_key:
+                            hub_keys.add(h_key)
                 
                 if hub_keys:
-                    query = query.filter(Order.type.in_(hub_keys))
+                    query = query.filter(Order.type.in_(list(hub_keys)))
             
             # 4. Добавляем задачи, которые пользователь взял в работу (даже если не в его роли)
             assigned_tasks = db.query(Order).filter(
@@ -192,11 +244,27 @@ def register_tasks_routes(app):
             # 6. Сортируем по дате (новые сверху)
             result_tasks.sort(key=lambda x: x.created_at, reverse=True)
             
-            # 7. Пагинация
-            total = len(result_tasks)
+            # 7. Пагинация и сводка по всем актуальным задачам пользователя
+            total_all = len(result_tasks)
+            in_progress_count = sum(
+                1 for t in result_tasks
+                if t.status in ('in_progress', 'В работе')
+            )
+            overdue_count = sum(
+                1 for t in result_tasks
+                if is_order_from_previous_days(t)
+            )
+
+            only_overdue = request.args.get('only_overdue', 'false').lower() == 'true'
+            if only_overdue:
+                filtered_tasks = [t for t in result_tasks if is_order_from_previous_days(t)]
+            else:
+                filtered_tasks = result_tasks
+
+            total = len(filtered_tasks)
             start = (page - 1) * per_page
             end = start + per_page
-            paginated_tasks = result_tasks[start:end]
+            paginated_tasks = filtered_tasks[start:end]
             
             # 8. Форматируем результат
             result = []
@@ -216,10 +284,12 @@ def register_tasks_routes(app):
                 elif status == 'Завершена':
                     status = 'completed'
                 
+                overdue_days = get_overdue_days(task.created_at) if status != 'completed' else 0
                 result.append({
                     'id': task.id,
                     'author': email_data.get('author', 'Неизвестно'),
                     'created_at': (task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M') if task.created_at else '',
+                    'overdue_days': overdue_days,
                     'supplier': email_data.get('supplier', task.client or 'Неизвестно'),
                     'title': email_data.get('title', ''),
                     'city': email_data.get('city', ''),
@@ -250,25 +320,34 @@ def register_tasks_routes(app):
                     'source': email_data.get('source', ''),
                 })
             
-            return jsonify({
+            response = jsonify({
                 'data': result,
+                'summary': {
+                    'total': total_all,
+                    'in_progress': in_progress_count,
+                    'overdue': overdue_count
+                },
                 'pagination': {
                     'page': page,
                     'per_page': per_page,
                     'total': total,
-                    'total_pages': (total + per_page - 1) // per_page,
+                    'total_pages': max(1, (total + per_page - 1) // per_page),
                     'has_next': end < total,
                     'has_previous': page > 1
                 }
-            }), 200
+            })
+            response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+            return response, 200
 
     # ===== POST: Создать задачу =====
     @app.route('/api/tasks/arrivals', methods=['POST'])
+    @login_required
     def create_arrival():
-        data = request.get_json()
+        current_user = get_current_user()
+        data = request.get_json(silent=True) or {}
         supplier = data.get('supplier')
         comment = data.get('comment')
-        author = data.get('author', 'Неизвестно')
+        author = current_user['name']
         
         if not supplier:
             return jsonify({'success': False, 'message': 'Заполните поле "Кто привез"'}), 400
@@ -292,72 +371,64 @@ def register_tasks_routes(app):
             db.commit()
             db.refresh(new_task)
 
-            # ===== УВЕДОМЛЕНИЯ ПОЛЬЗОВАТЕЛЯМ С ДОСТУПОМ К ХАБУ =====
-            try:
-                NotificationService.send_to_hub(
-                    hub_type='arrival',
-                    supplier=supplier,
-                    task_id=new_task.id,
-                    author=author
-                )
-            except Exception as e:
-                print(f"[Notification] Ошибка отправки уведомлений: {e}")
-            
-            history = OrderHistory(
+            _record_order_history(
+                db,
                 order_id=new_task.id,
-                user_id=0,
                 action='created',
+                user=current_user,
                 new_status='new',
-                comment='Задача создана'
+                comment='Создано поступление',
             )
-            db.add(history)
             db.commit()
             db.refresh(new_task)
-            
-            sse_publisher.publish('task_created', {
-                'task_id': new_task.id,
-                'type': 'arrival',
-                'task': {
-                    'id': new_task.id,
-                    'author': author,
-                    'created_at': (new_task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M') if new_task.created_at else '',
-                    'supplier': supplier,
-                    'comment': comment,
-                    'photos': [],
-                    'assigned_to': None,
-                    'status': 'new',
-                    'comments_count': 0
-                }
-            })
 
-            import time
-            time.sleep(0.1)
-            
-            sse_publisher.publish('hub_stats_updated', {
-                'hub_type': 'arrival',
-                'action': 'created'
-            })
-            
-            return jsonify({
-                'success': True,
-                'task': {
-                    'id': new_task.id,
-                    'author': author,
-                    'created_at': new_task.created_at.strftime('%Y-%m-%d %H:%M') if new_task.created_at else '',
-                    'supplier': supplier,
-                    'comment': comment,
-                    'photos': [],
-                    'assigned_to': None,
-                    'status': 'new',
-                    'comments_count': 0
-                }
-            }), 201
+            created_task_id = new_task.id
+            task_payload = {
+                'id': new_task.id,
+                'author': author,
+                'created_at': (new_task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M') if new_task.created_at else '',
+                'supplier': supplier,
+                'comment': comment,
+                'photos': [],
+                'assigned_to': None,
+                'status': 'new',
+                'comments_count': 0,
+                'type': 'arrival'
+            }
+
+        # ===== УВЕДОМЛЕНИЯ И SSE ПОСЛЕ ЗАКРЫТИЯ СЕССИИ БД =====
+        sse_publisher.publish('task_created', {
+            'task_id': created_task_id,
+            'type': 'arrival',
+            'task': task_payload
+        })
+
+        sse_publisher.publish('hub_stats_updated', {
+            'hub_type': 'arrival',
+            'action': 'created'
+        })
+
+        try:
+            NotificationService.send_to_hub(
+                hub_type='arrival',
+                supplier=supplier,
+                task_id=created_task_id,
+                author=author
+            )
+        except Exception as e:
+            print(f"[Notification] Ошибка отправки уведомлений: {e}")
+
+        return jsonify({
+            'success': True,
+            'task': task_payload
+        }), 201
     
     # ===== PUT: Взять задачу в работу (УНИВЕРСАЛЬНЫЙ) =====
     @app.route('/api/tasks/<path:task_type>/<int:task_id>/take', methods=['PUT'])
+    @login_required
     def take_task(task_type, task_id):
-        data = request.get_json()
-        user_name = data.get('user_name', 'Неизвестно')
+        current_user = get_current_user()
+        user_name = current_user['name']
         
         with get_db() as db:
             task = db.query(Order).filter(Order.id == task_id).first()
@@ -367,9 +438,19 @@ def register_tasks_routes(app):
             if task.status != 'new':
                 return jsonify({'success': False, 'message': 'Задача уже в работе'}), 400
             
+            prev_status = task.status
             task.status = 'in_progress'
             task.assigned_to = user_name
             task.updated_at = datetime.utcnow()
+            _record_order_history(
+                db,
+                order_id=task.id,
+                action='taken',
+                user=current_user,
+                old_status=prev_status,
+                new_status='in_progress',
+                comment=f'{user_name} взял(а) задачу в работу',
+            )
             db.commit()
             
             sse_publisher.publish('task_updated', {
@@ -387,9 +468,10 @@ def register_tasks_routes(app):
     
     # ===== PUT: Выполнить задачу (УНИВЕРСАЛЬНЫЙ) =====
     @app.route('/api/tasks/<path:task_type>/<int:task_id>/complete', methods=['PUT'])
+    @login_required
     def complete_task(task_type, task_id):
-        data = request.get_json() or {}
-        user_name = data.get('user_name', '')
+        current_user = get_current_user()
+        user_name = current_user['name']
         
         with get_db() as db:
             task = db.query(Order).filter(Order.id == task_id).first()
@@ -399,10 +481,23 @@ def register_tasks_routes(app):
             if task.status != 'in_progress':
                 return jsonify({'success': False, 'message': 'Задача не в работе'}), 400
             
+            if task.assigned_to != user_name and not is_current_user_admin():
+                return jsonify({'success': False, 'message': 'Завершить задачу может только её исполнитель'}), 403
+            
+            prev_status = task.status
             task.status = 'completed'
             task.completed_at = datetime.utcnow()
             task.completed_by = user_name
             task.updated_at = datetime.utcnow()
+            _record_order_history(
+                db,
+                order_id=task.id,
+                action='completed',
+                user=current_user,
+                old_status=prev_status,
+                new_status='completed',
+                comment=f'{user_name} завершил(а) задачу',
+            )
             db.commit()
             db.refresh(task)
             
@@ -429,7 +524,10 @@ def register_tasks_routes(app):
     
     # ===== PUT: Отказаться от задачи (УНИВЕРСАЛЬНЫЙ) =====
     @app.route('/api/tasks/<path:task_type>/<int:task_id>/decline', methods=['PUT'])
+    @login_required
     def decline_task(task_type, task_id):
+        current_user = get_current_user()
+        user_name = current_user['name']
         with get_db() as db:
             task = db.query(Order).filter(Order.id == task_id).first()
             if not task:
@@ -438,9 +536,22 @@ def register_tasks_routes(app):
             if task.status != 'in_progress':
                 return jsonify({'success': False, 'message': 'Задача не в работе'}), 400
             
+            if task.assigned_to != user_name and not is_current_user_admin():
+                return jsonify({'success': False, 'message': 'Отказаться от задачи может только её исполнитель'}), 403
+            
+            prev_status = task.status
             task.status = 'new'
             task.assigned_to = None
             task.updated_at = datetime.utcnow()
+            _record_order_history(
+                db,
+                order_id=task.id,
+                action='declined',
+                user=current_user,
+                old_status=prev_status,
+                new_status='new',
+                comment=f'{user_name} отказался(ась) от задачи',
+            )
             db.commit()
             db.refresh(task)
             
@@ -454,7 +565,7 @@ def register_tasks_routes(app):
             time.sleep(0.1)
             
             sse_publisher.publish('hub_stats_updated', {
-                'hub_type': 'arrival',
+                'hub_type': task_type,
                 'action': 'declined'
             })
             
@@ -466,9 +577,10 @@ def register_tasks_routes(app):
     
     # ===== PUT: Переназначить задачу (УНИВЕРСАЛЬНЫЙ) =====
     @app.route('/api/tasks/<path:task_type>/<int:task_id>/reassign', methods=['PUT'])
+    @login_required
     def reassign_task(task_type, task_id):
-        data = request.get_json()
-        user_name = data.get('user_name', 'Неизвестно')
+        current_user = get_current_user()
+        user_name = current_user['name']
         
         with get_db() as db:
             task = db.query(Order).filter(Order.id == task_id).first()
@@ -481,8 +593,18 @@ def register_tasks_routes(app):
             if task.assigned_to == user_name:
                 return jsonify({'success': False, 'message': 'Задача уже назначена на вас'}), 400
             
+            prev_assignee = task.assigned_to or 'другого сотрудника'
             task.assigned_to = user_name
             task.updated_at = datetime.utcnow()
+            _record_order_history(
+                db,
+                order_id=task.id,
+                action='reassigned',
+                user=current_user,
+                old_status='in_progress',
+                new_status='in_progress',
+                comment=f'{user_name} забрал(а) задачу у {prev_assignee}',
+            )
             db.commit()
             
             sse_publisher.publish('task_updated', {
@@ -559,11 +681,20 @@ def register_tasks_routes(app):
                 
                 email_data['photos'].extend(saved_photos)
                 task.email_data = json.dumps(email_data, ensure_ascii=False)
+                current_user = get_current_user()
+                actor_name = current_user['name'] if current_user else 'Пользователь'
+                _record_order_history(
+                    db,
+                    order_id=task.id,
+                    action='photos_added',
+                    user=current_user,
+                    comment=f'{actor_name} добавил(а) фото ({len(saved_photos)})',
+                )
                 db.commit()
 
                 sse_publisher.publish('task_updated', {
                     'task_id': task_id,
-                    'type': 'arrival',
+                    'type': task.type or 'arrival',
                     'action': 'photos_uploaded',
                     'photos': saved_photos
                 })
@@ -589,10 +720,21 @@ def register_tasks_routes(app):
             if not supplier:
                 return jsonify({'success': False, 'message': 'Заполните поле "Кто привез"'}), 400
             
+            current_user = get_current_user()
             with get_db() as db:
                 task = db.query(Order).filter(Order.id == task_id).first()
                 if not task:
                     return jsonify({'success': False, 'message': 'Задача не найдена'}), 404
+
+                existing_data = {}
+                if task.email_data:
+                    try:
+                        existing_data = json.loads(task.email_data)
+                    except Exception:
+                        pass
+                task_author = existing_data.get('author', '')
+                if not is_current_user_admin() and task_author not in (current_user['name'], current_user.get('login')):
+                    return jsonify({'success': False, 'message': 'Нет прав на редактирование задачи'}), 403
                 
                 # Обновляем поля
                 if supplier:
@@ -614,11 +756,18 @@ def register_tasks_routes(app):
                     email_data['comment'] = comment
                 
                 # Фото: если переданы, заменяем (фронтенд уже объединил старые и новые)
-                if photos:
-                    email_data['photos'] = photos
+                if 'photos' in data and isinstance(data['photos'], list):
+                    email_data['photos'] = data['photos']
                 
                 task.email_data = json.dumps(email_data, ensure_ascii=False)
                 task.updated_at = datetime.utcnow()
+                _record_order_history(
+                    db,
+                    order_id=task.id,
+                    action='updated',
+                    user=current_user,
+                    comment=f"{current_user['name']} отредактировал(а) задачу",
+                )
                 db.commit()
                 
                 return jsonify({
@@ -650,8 +799,13 @@ def register_tasks_routes(app):
                 if task.email_data:
                     try:
                         email_data = json.loads(task.email_data)
-                    except:
+                    except Exception:
                         pass
+
+                current_user = get_current_user()
+                task_author = email_data.get('author', '')
+                if not is_current_user_admin() and task_author not in (current_user['name'], current_user.get('login')):
+                    return jsonify({'success': False, 'message': 'Нет прав на удаление задачи'}), 403
                 
                 photos = email_data.get('photos', [])
                 
@@ -668,20 +822,22 @@ def register_tasks_routes(app):
                         except Exception as e:
                             print(f"Ошибка удаления файла {photo_path}: {e}")
                 
+                task_type = task.type or 'arrival'
+                hub_type = 'arrival' if task_type == 'receipt' else task_type
+
                 db.query(OrderHistory).filter(OrderHistory.order_id == task_id).delete()
+                db.query(Comment).filter(Comment.task_id == task_id).delete()
+                db.query(OrderError).filter(OrderError.order_id == task_id).delete()
                 db.delete(task)
                 db.commit()
-                
+
                 sse_publisher.publish('task_deleted', {
                     'task_id': task_id,
-                    'type': 'arrival'
+                    'type': task_type
                 })
 
-                import time
-                time.sleep(0.1)
-                
                 sse_publisher.publish('hub_stats_updated', {
-                    'hub_type': 'arrival',
+                    'hub_type': hub_type,
                     'action': 'deleted'
                 })
                 
@@ -694,6 +850,95 @@ def register_tasks_routes(app):
         except Exception as e:
             print(f"Ошибка удаления задачи: {e}")  
             return jsonify({'success': False, 'message': str(e)}), 500
+
+    # ===== GET: История действий (аудит-лог) задачи =====
+    @app.route('/api/tasks/<int:task_id>/history', methods=['GET'])
+    @login_required
+    def get_task_history(task_id):
+        with get_db() as db:
+            task = db.query(Order).filter(Order.id == task_id).first()
+            if not task:
+                return jsonify({'error': 'Task not found'}), 404
+
+            email_data = {}
+            if task.email_data:
+                try:
+                    email_data = json.loads(task.email_data)
+                except Exception:
+                    pass
+
+            users = load_json('users.json') or []
+            user_name_by_id = {}
+            for u in users:
+                try:
+                    user_name_by_id[int(u.get('id'))] = u.get('name') or u.get('login') or ''
+                except (TypeError, ValueError):
+                    pass
+
+            rows = (
+                db.query(OrderHistory)
+                .filter(OrderHistory.order_id == task_id)
+                .order_by(OrderHistory.created_at.asc(), OrderHistory.id.asc())
+                .all()
+            )
+
+            local_tz = timedelta(hours=3)
+            events = []
+            has_created = False
+            has_completed = False
+
+            for row in rows:
+                action = row.action or 'updated'
+                if action == 'created':
+                    has_created = True
+                if action == 'completed':
+                    has_completed = True
+
+                resolved_user = user_name_by_id.get(row.user_id)
+                if not resolved_user and action == 'created':
+                    resolved_user = email_data.get('author') or 'Система'
+                elif not resolved_user:
+                    resolved_user = 'Система'
+
+                events.append({
+                    'id': row.id,
+                    'action': action,
+                    'action_label': ACTION_LABELS.get(action, action),
+                    'user_name': resolved_user,
+                    'old_status': row.old_status,
+                    'new_status': row.new_status,
+                    'comment': row.comment or ACTION_LABELS.get(action, ''),
+                    'created_at': (row.created_at + local_tz).strftime('%Y-%m-%d %H:%M') if row.created_at else '',
+                })
+
+            # Для задач, созданных до включения аудита, аккуратно восстанавливаем базовые вехи
+            if not has_created and task.created_at:
+                events.insert(0, {
+                    'id': f'synth-created-{task.id}',
+                    'action': 'created',
+                    'action_label': ACTION_LABELS['created'],
+                    'user_name': email_data.get('author') or 'Система',
+                    'old_status': None,
+                    'new_status': 'new',
+                    'comment': 'Задача создана',
+                    'created_at': (task.created_at + local_tz).strftime('%Y-%m-%d %H:%M'),
+                })
+
+            if not has_completed and task.status in ('completed', 'Завершена') and task.completed_at:
+                events.append({
+                    'id': f'synth-completed-{task.id}',
+                    'action': 'completed',
+                    'action_label': ACTION_LABELS['completed'],
+                    'user_name': task.completed_by or task.assigned_to or 'Система',
+                    'old_status': 'in_progress',
+                    'new_status': 'completed',
+                    'comment': f'{task.completed_by or task.assigned_to or "Сотрудник"} завершил(а) задачу',
+                    'created_at': (task.completed_at + local_tz).strftime('%Y-%m-%d %H:%M'),
+                })
+
+            response = jsonify({'history': events})
+            response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+            return response, 200
 
     # ===== GET: Получить задачу по ID =====
     @app.route('/api/tasks/<int:task_id>', methods=['GET'])
@@ -782,7 +1027,7 @@ def register_tasks_routes(app):
             # Поиск по полям (контрагент, номер счета, комментарий)
             if search:
                 search_terms = search.strip().split()
-                all_tasks = query.all()
+                all_tasks = query.order_by(Order.created_at.desc()).all()
                 
                 filtered_tasks = []
                 for task in all_tasks:
@@ -890,7 +1135,7 @@ def register_tasks_routes(app):
             # Поиск по полям (контрагент, номер заказа, комментарий)
             if search:
                 search_terms = search.strip().split()
-                all_tasks = query.all()
+                all_tasks = query.order_by(Order.created_at.desc()).all()
                 
                 filtered_tasks = []
                 for task in all_tasks:
@@ -1002,7 +1247,7 @@ def register_tasks_routes(app):
             
             if search:
                 search_terms = search.strip().split()
-                all_tasks = query.all()
+                all_tasks = query.order_by(Order.created_at.desc()).all()
                 
                 filtered_tasks = []
                 for task in all_tasks:
@@ -1114,7 +1359,7 @@ def register_tasks_routes(app):
             # Поиск по полям (AWB номер, город)
             if search:
                 search_terms = search.strip().split()
-                all_tasks = query.all()
+                all_tasks = query.order_by(Order.created_at.desc()).all()
                 
                 filtered_tasks = []
                 for task in all_tasks:
@@ -1209,12 +1454,18 @@ def register_tasks_routes(app):
     # ===== POST: Создать задачу "Оприходование" (ПУБЛИЧНЫЙ) =====
     @app.route('/api/tasks/receipt', methods=['POST'])
     def create_receipt():
-        data = request.get_json()
-        giver = data.get('giver', '').strip()      # Кто сдает
-        source = data.get('source', '').strip()    # Откуда
-        comment = data.get('comment', '').strip()
+        if not check_rate_limit('receipt', limit=15, window_seconds=600):
+            return jsonify({'success': False, 'message': 'Слишком много заявок. Попробуйте позже.'}), 429
+
+        data = request.get_json(silent=True) or {}
+        giver = str(data.get('giver') or '').strip()[:150]
+        source = str(data.get('source') or '').strip()[:250]
+        comment = str(data.get('comment') or '').strip()[:2000]
         photos = data.get('photos', [])
-        author = data.get('author', 'Инженер')     # По умолчанию "Инженер"
+        author = 'Инженер'
+
+        if isinstance(photos, list) and len(photos) > 10:
+            return jsonify({'success': False, 'message': 'Максимум 10 фотографий в одной заявке'}), 400
         
         if not giver:
             return jsonify({'success': False, 'message': 'Заполните поле "Кто сдает"'}), 400
@@ -1295,57 +1546,56 @@ def register_tasks_routes(app):
             db.add(history)
             db.commit()
             db.refresh(new_task)
-            
-            # ===== УВЕДОМЛЕНИЯ =====
-            try:
-                NotificationService.send_to_hub(
-                    hub_type='receipt',
-                    supplier=giver,
-                    task_id=new_task.id,
-                    author=None  # Уведомляем всех, включая автора (он не пользователь системы)
-                )
-            except Exception as e:
-                print(f"[Notification] Ошибка отправки уведомлений: {e}")
-            
-            # SSE
-            sse_publisher.publish('task_created', {
-                'task_id': new_task.id,
-                'type': 'receipt',
-                'task': {
-                    'id': new_task.id,
-                    'author': author,
-                    'created_at': (new_task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M'),
-                    'giver': giver,
-                    'source': source,
-                    'comment': comment,
-                    'photos': saved_photos,
-                    'assigned_to': None,
-                    'status': 'new',
-                    'comments_count': 0,
-                    'type': 'receipt'
-                }
-            })
-            
-            import time
-            time.sleep(0.1)
-            
-            sse_publisher.publish('hub_stats_updated', {
-                'hub_type': 'receipt',
-                'action': 'created'
-            })
-            
-            return jsonify({
-                'success': True,
-                'task': {
-                    'id': new_task.id,
-                    'giver': giver,
-                    'source': source,
-                    'comment': comment,
-                    'photos': saved_photos,
-                    'status': 'new',
-                    'type': 'receipt'
-                }
-            }), 201
+
+            created_task_id = new_task.id
+            created_at_str = (new_task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M') if new_task.created_at else ''
+
+        # ===== УВЕДОМЛЕНИЯ И SSE ПОСЛЕ ЗАКРЫТИЯ СЕССИИ БД =====
+        sse_publisher.publish('task_created', {
+            'task_id': created_task_id,
+            'type': 'receipt',
+            'task': {
+                'id': created_task_id,
+                'author': author,
+                'created_at': created_at_str,
+                'giver': giver,
+                'source': source,
+                'comment': comment,
+                'photos': saved_photos,
+                'assigned_to': None,
+                'status': 'new',
+                'comments_count': 0,
+                'type': 'receipt'
+            }
+        })
+
+        sse_publisher.publish('hub_stats_updated', {
+            'hub_type': 'receipt',
+            'action': 'created'
+        })
+
+        try:
+            NotificationService.send_to_hub(
+                hub_type='receipt',
+                supplier=giver,
+                task_id=created_task_id,
+                author=None  # Уведомляем всех с доступом к хабу (публичная форма)
+            )
+        except Exception as e:
+            print(f"[Notification] Ошибка отправки уведомлений: {e}")
+
+        return jsonify({
+            'success': True,
+            'task': {
+                'id': created_task_id,
+                'giver': giver,
+                'source': source,
+                'comment': comment,
+                'photos': saved_photos,
+                'status': 'new',
+                'type': 'receipt'
+            }
+        }), 201
 
     # ===== GET: Список ошибок задачи =====
     @app.route('/api/orders/<int:order_id>/errors', methods=['GET'])
@@ -1368,36 +1618,22 @@ def register_tasks_routes(app):
 
     # ===== POST: Добавить ошибку в задачу (только админ) =====
     @app.route('/api/orders/<int:order_id>/errors', methods=['POST'])
+    @admin_required
     def create_order_error(order_id):
-        data = request.get_json()
+        current_user = get_current_user()
+        data = request.get_json(silent=True) or {}
         error_type_id = data.get('error_type_id')
-        description = data.get('description', '').strip()
-        author = data.get('author', '')
+        description = str(data.get('description') or '').strip()
+        author = current_user['name']
         
         if not error_type_id:
             return jsonify({'success': False, 'message': 'Укажите тип ошибки'}), 400
         
-        if not author:
-            return jsonify({'success': False, 'message': 'Автор не указан'}), 400
-        
-        # Проверка прав (только админ)
-        users = load_json('users.json')
-        is_admin = False
-        for u in users:
-            if u.get('name') == author and u.get('role') == 'admin':
-                is_admin = True
-                break
-        
-        if not is_admin:
-            return jsonify({'success': False, 'message': 'Только администратор может отмечать ошибки'}), 403
-        
         with get_db() as db:
-            # Проверяем, что задача существует
             order = db.query(Order).filter(Order.id == order_id).first()
             if not order:
                 return jsonify({'success': False, 'message': 'Задача не найдена'}), 404
             
-            # Проверяем, что тип ошибки существует
             error_type = db.query(ErrorType).filter(ErrorType.id == error_type_id).first()
             if not error_type:
                 return jsonify({'success': False, 'message': 'Тип ошибки не найден'}), 404
@@ -1416,7 +1652,6 @@ def register_tasks_routes(app):
             error_dict = new_error.to_dict()
             error_dict['error_type_name'] = error_type.name
             
-            # Отправляем SSE событие
             sse_publisher.publish('order_error_created', {
                 'order_id': order_id,
                 'error': error_dict
@@ -1429,21 +1664,8 @@ def register_tasks_routes(app):
 
     # ===== DELETE: Удалить ошибку (только админ) =====
     @app.route('/api/orders/errors/<int:error_id>', methods=['DELETE'])
+    @admin_required
     def delete_order_error(error_id):
-        data = request.get_json() or {}
-        author = data.get('author', '')
-        
-        # Проверка прав (только админ)
-        users = load_json('users.json')
-        is_admin = False
-        for u in users:
-            if u.get('name') == author and u.get('role') == 'admin':
-                is_admin = True
-                break
-        
-        if not is_admin:
-            return jsonify({'success': False, 'message': 'Только администратор может удалять ошибки'}), 403
-        
         with get_db() as db:
             error = db.query(OrderError).filter(OrderError.id == error_id).first()
             if not error:
@@ -1453,7 +1675,6 @@ def register_tasks_routes(app):
             db.delete(error)
             db.commit()
             
-            # Отправляем SSE событие
             sse_publisher.publish('order_error_deleted', {
                 'order_id': order_id,
                 'error_id': error_id

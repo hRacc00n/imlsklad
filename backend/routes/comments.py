@@ -1,37 +1,44 @@
-from flask import request, jsonify
+import json
+from datetime import datetime
+
+from flask import jsonify, request
+
 from db.database import get_db
 from db.models import Comment, Order
 from routes.sse import sse_publisher
-from datetime import datetime
-import json
+from services.notification_service import NotificationService
+from utils.file_loader import load_json
+from utils.security import get_current_user, is_current_user_admin, login_required
+
 
 def register_comments_routes(app):
-    
-    # ===== GET: Получить все комментарии к задаче =====
+
     @app.route('/api/tasks/<int:task_id>/comments', methods=['GET'])
+    @login_required
     def get_comments(task_id):
         with get_db() as db:
             comments = db.query(Comment).filter(
                 Comment.task_id == task_id
             ).order_by(Comment.created_at.asc()).all()
-            
+
             return jsonify([c.to_dict() for c in comments]), 200
-    
-    # ===== POST: Создать комментарий =====
+
     @app.route('/api/tasks/<int:task_id>/comments', methods=['POST'])
+    @login_required
     def create_comment(task_id):
-        data = request.get_json()
-        author = data.get('author')
-        text = data.get('text')
-        
-        if not author or not text:
-            return jsonify({'success': False, 'message': 'Заполните все поля'}), 400
-        
+        current_user = get_current_user()
+        author = current_user['name']
+        data = request.get_json(silent=True) or {}
+        text = str(data.get('text') or '').strip()
+
+        if not text:
+            return jsonify({'success': False, 'message': 'Введите текст комментария'}), 400
+
         with get_db() as db:
             task = db.query(Order).filter(Order.id == task_id).first()
             if not task:
                 return jsonify({'success': False, 'message': 'Задача не найдена'}), 404
-            
+
             comment = Comment(
                 task_id=task_id,
                 author=author,
@@ -40,160 +47,135 @@ def register_comments_routes(app):
             db.add(comment)
             db.commit()
             db.refresh(comment)
-            
-            # ===== УВЕДОМЛЕНИЯ =====
-            from services.notification_service import NotificationService
-            
-            # 1. Добавляем автора в подписчики задачи
+
             email_data = {}
             if task.email_data:
                 try:
                     email_data = json.loads(task.email_data)
-                except:
+                except Exception:
                     pass
-            
+
             if 'comment_subscribers' not in email_data:
                 email_data['comment_subscribers'] = []
-            
+
             if author not in email_data['comment_subscribers']:
                 email_data['comment_subscribers'].append(author)
                 task.email_data = json.dumps(email_data, ensure_ascii=False)
                 db.commit()
-            
-            # 2. Определяем получателей уведомлений
-            # Получаем всех пользователей с доступом к хабу
-            from utils.file_loader import load_json
-            users = load_json('users.json')
-            roles = load_json('roles.json')
-            hubs = load_json('hubs.json')
-            
+
             hub_type = task.type
-            hub = None
-            for h in hubs:
-                if h['key'] == hub_type:
-                    hub = h
-                    break
-            
-            hub_id = hub['id'] if hub else None
-            
-            # Роли с доступом к хабу
-            roles_with_access = []
-            if hub_id:
-                for role in roles:
-                    if 'hub_access' in role and hub_id in role.get('hub_access', []):
-                        roles_with_access.append(role['role_key'])
-            
-            # Получатели: все с доступом к хабу + подписчики на задачу
-            subscribers = set(email_data.get('comment_subscribers', []))
-            
+            subscribers = {str(s).strip() for s in email_data.get('comment_subscribers', []) if str(s).strip()}
+            comment_dict = comment.to_dict()
+
+        # Уведомления и SSE отправляем ПОСЛЕ закрытия сессии БД
+        try:
+            users = load_json('users.json') or []
+            roles = load_json('roles.json') or []
+            hubs = load_json('hubs.json') or []
+
+            _, allowed_role_tokens, _ = NotificationService.find_hub_and_roles(
+                hub_type, hubs, roles
+            )
+            link = NotificationService.get_hub_link(hub_type)
+            author_norm = str(author).strip()
+
             for user in users:
-                user_name = user['name']
-                
-                # Пропускаем автора комментария
-                if user_name == author:
+                user_name = str(user.get('name') or '').strip()
+                if not user_name or user_name == author_norm:
                     continue
-                
-                # Проверяем доступ к хабу
-                has_access = user.get('role') in roles_with_access
-                
-                # Проверяем подписку на задачу
+
+                has_access = NotificationService.user_has_role_access(user, allowed_role_tokens)
                 is_subscriber = user_name in subscribers
-                
+
                 if has_access or is_subscriber:
-                    # Проверяем настройки пользователя
-                    settings = user.get('settings', {})
-                    if settings.get('notifications_enabled') != False:
+                    settings = user.get('settings') or {}
+                    if settings.get('notifications_enabled') is not False:
                         NotificationService.send(
                             user_name=user_name,
                             notification_type='comment_added',
                             title='Новый комментарий',
-                            text=f'{author} оставил комментарий: "{text[:100]}{"..." if len(text) > 100 else ""}"',
-                            link=f'/hub/{hub_type}',
+                            text=f'{author_norm} оставил комментарий: "{text[:100]}{"..." if len(text) > 100 else ""}"',
+                            link=link,
                             task_id=task_id
                         )
-            
-            # ===== SSE события =====
-            sse_publisher.publish('comment_created', {
-                'task_id': task_id,
-                'comment': comment.to_dict()
-            })
-            
-            sse_publisher.publish('comment_count_updated', {
-                'task_id': task_id,
-                'action': 'created'
-            })
-            
-            return jsonify({
-                'success': True,
-                'comment': comment.to_dict()
-            }), 201
-    
-    # ===== PUT: Редактировать комментарий =====
+        except Exception as e:
+            print(f"[Notification] Ошибка отправки уведомлений о комментарии: {e}")
+
+        sse_publisher.publish('comment_created', {
+            'task_id': task_id,
+            'comment': comment_dict
+        })
+
+        sse_publisher.publish('comment_count_updated', {
+            'task_id': task_id,
+            'action': 'created'
+        })
+
+        return jsonify({
+            'success': True,
+            'comment': comment_dict
+        }), 201
+
     @app.route('/api/comments/<int:comment_id>', methods=['PUT'])
+    @login_required
     def update_comment(comment_id):
-        data = request.get_json()
-        text = data.get('text')
-        author = data.get('author')
-        
+        current_user = get_current_user()
+        data = request.get_json(silent=True) or {}
+        text = str(data.get('text') or '').strip()
+
         if not text:
             return jsonify({'success': False, 'message': 'Текст комментария обязателен'}), 400
-        
+
         with get_db() as db:
             comment = db.query(Comment).filter(Comment.id == comment_id).first()
             if not comment:
                 return jsonify({'success': False, 'message': 'Комментарий не найден'}), 404
-            
-            # Проверяем, что автор совпадает
-            if comment.author != author:
+
+            if comment.author != current_user['name'] and not is_current_user_admin():
                 return jsonify({'success': False, 'message': 'Нет прав на редактирование'}), 403
-            
+
             comment.text = text
             comment.updated_at = datetime.utcnow()
             db.commit()
             db.refresh(comment)
-            
-            # Отправляем SSE событие
+
             sse_publisher.publish('comment_updated', {
                 'comment_id': comment_id,
                 'comment': comment.to_dict()
             })
-            
+
             return jsonify({
                 'success': True,
                 'comment': comment.to_dict()
             }), 200
-    
-    # ===== DELETE: Удалить комментарий (soft delete) =====
+
     @app.route('/api/comments/<int:comment_id>', methods=['DELETE'])
+    @login_required
     def delete_comment(comment_id):
-        data = request.get_json() or {}
-        author = data.get('author')
-        
+        current_user = get_current_user()
+
         with get_db() as db:
             comment = db.query(Comment).filter(Comment.id == comment_id).first()
             if not comment:
                 return jsonify({'success': False, 'message': 'Комментарий не найден'}), 404
-            
-            # Проверяем, что автор совпадает
-            if comment.author != author:
+
+            if comment.author != current_user['name'] and not is_current_user_admin():
                 return jsonify({'success': False, 'message': 'Нет прав на удаление'}), 403
-            
+
             comment.is_deleted = True
             comment.updated_at = datetime.utcnow()
             db.commit()
-            
-            # Отправляем SSE событие
+
             sse_publisher.publish('comment_deleted', {
                 'comment_id': comment_id,
                 'task_id': comment.task_id
             })
-            
-            # Отправляем обновление счётчика
+
             sse_publisher.publish('comment_count_updated', {
                 'task_id': comment.task_id,
                 'action': 'deleted'
             })
-            
+
             return jsonify({
                 'success': True,
                 'message': 'Комментарий удалён'

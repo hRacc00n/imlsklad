@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from db.database import get_db
 from db.models import GalleryAlbum, GalleryComment
 from routes.sse import sse_publisher
+from utils.security import get_current_user, is_current_user_admin, login_required
 
 def register_gallery_routes(app):
     
@@ -77,11 +78,13 @@ def register_gallery_routes(app):
     
     # ===== POST: Создать альбом =====
     @app.route('/api/gallery', methods=['POST'])
+    @login_required
     def create_gallery_album():
-        data = request.get_json()
-        city = data.get('city', '').strip()
-        description = data.get('description', '').strip()
-        author = data.get('author', 'Неизвестно')
+        current_user = get_current_user()
+        data = request.get_json(silent=True) or {}
+        city = str(data.get('city') or '').strip()
+        description = str(data.get('description') or '').strip()
+        author = current_user['name']
         photos = data.get('photos', [])
         
         if not city:
@@ -156,20 +159,25 @@ def register_gallery_routes(app):
     
     # ===== PUT: Обновить альбом (добавить фото, изменить описание) =====
     @app.route('/api/gallery/<int:album_id>', methods=['PUT'])
+    @login_required
     def update_gallery_album(album_id):
-        data = request.get_json()
+        current_user = get_current_user()
+        data = request.get_json(silent=True) or {}
         description = data.get('description')
         photos = data.get('photos', [])
-        author = data.get('author', '')
+        author = current_user['name']
         
         with get_db() as db:
             album = db.query(GalleryAlbum).filter(GalleryAlbum.id == album_id).first()
             if not album:
                 return jsonify({'success': False, 'message': 'Альбом не найден'}), 404
             
-            # Проверка прав: только автор может менять описание
-            # Если description передан и отличается от текущего, и пользователь не автор — ошибка
-            if description is not None and description != album.description and album.author != author:
+            if (
+                description is not None
+                and description != album.description
+                and album.author != author
+                and not is_current_user_admin()
+            ):
                 return jsonify({'success': False, 'message': 'Только автор может менять описание'}), 403
             
             # Обновляем описание (только если оно изменилось)
@@ -241,18 +249,16 @@ def register_gallery_routes(app):
     
     # ===== DELETE: Удалить альбом =====
     @app.route('/api/gallery/<int:album_id>', methods=['DELETE'])
+    @login_required
     def delete_gallery_album(album_id):
-        data = request.get_json()
-        author = data.get('author', '')
-        user_role = data.get('user_role', '')
+        current_user = get_current_user()
         
         with get_db() as db:
             album = db.query(GalleryAlbum).filter(GalleryAlbum.id == album_id).first()
             if not album:
                 return jsonify({'success': False, 'message': 'Альбом не найден'}), 404
             
-            # Проверка прав: только автор или администратор
-            if album.author != author and user_role != 'admin':
+            if album.author != current_user['name'] and not is_current_user_admin():
                 return jsonify({'success': False, 'message': 'Нет прав на удаление этого альбома'}), 403
             
             # Удаляем файлы фото
@@ -303,16 +309,17 @@ def register_gallery_routes(app):
     
     # ===== POST: Добавить комментарий к альбому =====
     @app.route('/api/gallery/<int:album_id>/comments', methods=['POST'])
+    @login_required
     def create_gallery_comment(album_id):
-        data = request.get_json()
-        author = data.get('author', 'Неизвестно')
-        text = data.get('text', '').strip()
+        current_user = get_current_user()
+        author = current_user['name']
+        data = request.get_json(silent=True) or {}
+        text = str(data.get('text') or '').strip()
         
         if not text:
             return jsonify({'success': False, 'message': 'Текст комментария не может быть пустым'}), 400
         
         with get_db() as db:
-            # Проверяем, существует ли альбом
             album = db.query(GalleryAlbum).filter(GalleryAlbum.id == album_id).first()
             if not album:
                 return jsonify({'success': False, 'message': 'Альбом не найден'}), 404
@@ -327,7 +334,6 @@ def register_gallery_routes(app):
             db.commit()
             db.refresh(new_comment)
 
-            # Отправляем SSE событие
             sse_publisher.publish('gallery_updated', {
                 'action': 'comment_created',
                 'album_id': album_id,
@@ -341,10 +347,11 @@ def register_gallery_routes(app):
     
     # ===== PUT: Редактировать комментарий =====
     @app.route('/api/gallery/comments/<int:comment_id>', methods=['PUT'])
+    @login_required
     def update_gallery_comment(comment_id):
-        data = request.get_json()
-        author = data.get('author', '')
-        text = data.get('text', '').strip()
+        current_user = get_current_user()
+        data = request.get_json(silent=True) or {}
+        text = str(data.get('text') or '').strip()
         
         if not text:
             return jsonify({'success': False, 'message': 'Текст комментария не может быть пустым'}), 400
@@ -354,8 +361,7 @@ def register_gallery_routes(app):
             if not comment:
                 return jsonify({'success': False, 'message': 'Комментарий не найден'}), 404
             
-            # Проверка прав: только автор может редактировать
-            if comment.author != author:
+            if comment.author != current_user['name'] and not is_current_user_admin():
                 return jsonify({'success': False, 'message': 'Нет прав на редактирование этого комментария'}), 403
             
             comment.text = text
@@ -363,7 +369,6 @@ def register_gallery_routes(app):
             db.commit()
             db.refresh(comment)
 
-            # Отправляем SSE событие
             sse_publisher.publish('gallery_updated', {
                 'action': 'comment_updated',
                 'album_id': comment.album_id,
@@ -377,24 +382,22 @@ def register_gallery_routes(app):
     
     # ===== DELETE: Удалить комментарий (soft delete) =====
     @app.route('/api/gallery/comments/<int:comment_id>', methods=['DELETE'])
+    @login_required
     def delete_gallery_comment(comment_id):
-        data = request.get_json()
-        author = data.get('author', '')
+        current_user = get_current_user()
         
         with get_db() as db:
             comment = db.query(GalleryComment).filter(GalleryComment.id == comment_id).first()
             if not comment:
                 return jsonify({'success': False, 'message': 'Комментарий не найден'}), 404
             
-            # Проверка прав: только автор может удалить
-            if comment.author != author:
+            if comment.author != current_user['name'] and not is_current_user_admin():
                 return jsonify({'success': False, 'message': 'Нет прав на удаление этого комментария'}), 403
             
             comment.is_deleted = True
             comment.updated_at = datetime.utcnow()
             db.commit()
 
-            # Отправляем SSE событие
             sse_publisher.publish('gallery_updated', {
                 'action': 'comment_deleted',
                 'album_id': comment.album_id,

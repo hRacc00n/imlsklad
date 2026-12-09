@@ -1,125 +1,136 @@
 .calendar-event-list {
-  background: #ffffff;
-  border-radius: 10px;
-  padding: 12px 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  width: 100%;
   height: 100%;
-  min-height: 0;
-  max-height: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-xs);
   display: flex;
   flex-direction: column;
+  gap: 10px;
   overflow: hidden;
 }
 
-/* === Заголовок === */
 .calendar-event-list-header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #f3f4f6;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 .calendar-event-list-header h3 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: #1a2332;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--text-primary);
 }
 
 .calendar-event-list-controls {
   display: flex;
-  align-items: center;
-  gap: 10px;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
 }
 
-.calendar-event-list-hide-completed {
+.calendar-event-type-filters {
   display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.filter-label {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #6b7280;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
   cursor: pointer;
   user-select: none;
-  transition: color 0.2s;
+  transition: all 0.14s ease;
 }
 
-.calendar-event-list-hide-completed:hover {
-  color: #1a2332;
+.filter-label input {
+  display: none;
 }
 
-.calendar-event-list-hide-completed input[type="checkbox"] {
-  width: 14px;
-  height: 14px;
+.filter-label.active {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.filter-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.filter-dot.dot-task { background: var(--primary); }
+.filter-dot.dot-duty { background: #f59e0b; }
+.filter-dot.dot-vacation { background: #10b981; }
+.filter-dot.dot-news { background: #6366f1; }
+
+.calendar-event-list-hide-completed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
   cursor: pointer;
-  accent-color: #667eea;
-  flex-shrink: 0;
 }
 
 .calendar-event-count {
-  font-size: 12px;
-  color: #6b7280;
-  background: #f3f4f6;
-  padding: 1px 10px;
-  border-radius: 10px;
-  white-space: nowrap;
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
 }
 
-/* === Пустое состояние === */
 .calendar-event-list-empty {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #9ca3af;
-  font-size: 14px;
+  padding: 24px 16px;
   text-align: center;
-  padding: 20px 10px;
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
 .calendar-event-list-empty p {
   margin: 0;
 }
 
-/* === Список событий === */
 .calendar-event-list-items {
-  flex: 1 1 auto;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
   overflow-y: auto;
   padding-right: 4px;
-  min-height: 0;
 }
 
-.calendar-event-list-items::-webkit-scrollbar {
-  width: 3px;
-}
-
-.calendar-event-list-items::-webkit-scrollbar-track {
-  background: #f3f4f6;
-  border-radius: 4px;
-}
-
-.calendar-event-list-items::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 4px;
-}
-
-/* === Элемент события === */
 .calendar-event-item {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  border-left: 3px solid #d1d5db;
-  background: #f9fafb;
-  transition: all 0.15s;
+  gap: 9px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  border-left: 3px solid var(--border-strong);
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+  flex-shrink: 0;
 }
 
 .calendar-event-item.clickable {
@@ -127,35 +138,22 @@
 }
 
 .calendar-event-item.clickable:hover {
-  background: #f3f4f6;
-  transform: translateX(2px);
+  background: var(--bg-surface);
+  border-color: var(--primary-border);
+  border-left-color: var(--primary);
 }
 
-/* === Цвета событий === */
-.calendar-event-item.event-task {
-  border-left-color: #22c55e;
-}
+.calendar-event-item.event-task { border-left-color: var(--primary); }
+.calendar-event-item.event-duty { border-left-color: #f59e0b; }
+.calendar-event-item.event-vacation { border-left-color: #10b981; }
+.calendar-event-item.event-news { border-left-color: #6366f1; }
 
-.calendar-event-item.event-duty {
-  border-left-color: #f59e0b;
-}
-
-.calendar-event-item.event-vacation {
-  border-left-color: #8b5cf6;
-}
-
-.calendar-event-item.event-news {
-  border-left-color: #ef4444;
-}
-
-/* === Иконка === */
 .calendar-event-item-icon {
-  font-size: 16px;
-  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1.35;
   margin-top: 1px;
 }
 
-/* === Контент === */
 .calendar-event-item-content {
   flex: 1;
   min-width: 0;
@@ -163,297 +161,73 @@
 
 .calendar-event-item-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 2px;
-  flex-wrap: wrap;
-  gap: 4px;
+  justify-content: space-between;
+  margin-bottom: 1px;
 }
 
 .calendar-event-item-type {
   font-size: 10px;
-  font-weight: 600;
-  color: #6b7280;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-
-.calendar-event-item-time {
-  font-size: 11px;
-  color: #9ca3af;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
 }
 
 .calendar-event-item-title {
   font-size: 13px;
-  font-weight: 500;
-  color: #1a2332;
-  word-break: break-word;
+  font-weight: 700;
   line-height: 1.3;
-}
-
-.calendar-event-item-user {
-  font-size: 12px;
-  color: #6b7280;
-  margin-top: 1px;
+  color: var(--text-primary);
 }
 
 .calendar-event-item-description {
-  font-size: 12px;
-  color: #4b5563;
   margin-top: 2px;
-  line-height: 1.3;
-  word-break: break-word;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-secondary);
 }
 
-/* === Бейджи === */
-.calendar-event-item-badge {
-  display: inline-block;
-  font-size: 10px;
+.calendar-event-item-subtasks,
+.calendar-event-item-user {
+  margin-top: 3px;
+  font-size: 11px;
   font-weight: 600;
-  padding: 1px 8px;
-  border-radius: 10px;
-  margin-top: 2px;
+  color: var(--text-muted);
+}
+
+.calendar-event-item-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
 }
 
 .calendar-event-item-badge.overdue {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .calendar-event-item-badge.completed {
-  background: #dcfce7;
-  color: #16a34a;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .calendar-event-item-badge.days-left {
-  background: #e0f2fe;
-  color: #0284c7;
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
-/* === Адаптив === */
-@media (max-width: 768px) {
+@media (max-width: 1120px) {
   .calendar-event-list {
-    padding: 10px 14px;
-    min-height: 200px;
-    max-height: 350px;
-  }
-
-  .calendar-event-list-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
-
-  .calendar-event-list-header h3 {
-    font-size: 14px;
-  }
-
-  .calendar-event-list-controls {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .calendar-event-list-hide-completed {
-    font-size: 11px;
-  }
-
-  .calendar-event-item {
-    padding: 6px 10px;
-  }
-
-  .calendar-event-item-icon {
-    font-size: 14px;
-  }
-
-  .calendar-event-item-title {
-    font-size: 12px;
+    height: auto;
   }
 
   .calendar-event-list-items {
-    max-height: 280px;
-  }
-}
-
-@media (max-width: 480px) {
-  .calendar-event-list {
-    padding: 8px 10px;
-    min-height: 150px;
-    max-height: 300px;
-  }
-
-  .calendar-event-list-header h3 {
-    font-size: 13px;
-  }
-
-  .calendar-event-list-controls {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .calendar-event-list-hide-completed {
-    font-size: 10px;
-  }
-
-  .calendar-event-list-hide-completed input[type="checkbox"] {
-    width: 12px;
-    height: 12px;
-  }
-
-  .calendar-event-count {
-    font-size: 10px;
-    padding: 1px 8px;
-  }
-
-  .calendar-event-item {
-    padding: 5px 8px;
-    gap: 8px;
-  }
-
-  .calendar-event-item-icon {
-    font-size: 13px;
-  }
-
-  .calendar-event-item-title {
-    font-size: 11px;
-  }
-
-  .calendar-event-item-type {
-    font-size: 9px;
-  }
-
-  .calendar-event-item-badge {
-    font-size: 9px;
-    padding: 0px 6px;
-  }
-
-  .calendar-event-list-items {
-    max-height: 220px;
-  }
-}
-
-/* === Подпункты === */
-.calendar-event-item-subtasks {
-  font-size: 11px;
-  color: #6b7280;
-  margin-top: 3px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* Адаптив */
-@media (max-width: 480px) {
-  .calendar-event-item-subtasks {
-    font-size: 10px;
-  }
-}
-
-/* === Фильтры типов событий === */
-.calendar-event-type-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-right: 8px;
-}
-
-.filter-label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  cursor: pointer;
-  padding: 3px 8px;
-  border-radius: 12px;
-  background: #f3f4f6;
-  transition: all 0.2s;
-  user-select: none;
-  color: #9ca3af;
-}
-
-.filter-label.active {
-  background: #f3f4f6;
-  color: #1a2332;
-}
-
-.filter-label:hover {
-  background: #e5e7eb;
-}
-
-.filter-label input[type="checkbox"] {
-  display: none;
-}
-
-.filter-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.filter-dot.dot-task {
-  background: #22c55e;
-}
-
-.filter-dot.dot-duty {
-  background: #f59e0b;
-}
-
-.filter-dot.dot-vacation {
-  background: #8b5cf6;
-}
-
-.filter-dot.dot-news {
-  background: #ef4444;
-}
-
-.filter-name {
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.filter-label:not(.active) .filter-name {
-  color: #9ca3af;
-}
-
-.filter-label:not(.active) .filter-dot {
-  opacity: 0.3;
-}
-
-/* Адаптив */
-@media (max-width: 768px) {
-  .calendar-event-type-filters {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  
-  .filter-label {
-    font-size: 11px;
-    padding: 2px 6px;
-  }
-  
-  .filter-dot {
-    width: 6px;
-    height: 6px;
-  }
-}
-
-@media (max-width: 480px) {
-  .calendar-event-type-filters {
-    gap: 3px;
-  }
-  
-  .filter-label {
-    font-size: 10px;
-    padding: 2px 5px;
-  }
-  
-  .filter-dot {
-    width: 5px;
-    height: 5px;
-  }
-  
-  .filter-name {
-    font-size: 9px;
+    max-height: 320px;
   }
 }

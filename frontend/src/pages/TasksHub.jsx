@@ -40,23 +40,27 @@ function TasksHub() {
   const { openModal } = useModal();
 
   // Загрузка задач
-  const loadTasks = useCallback(async (resetPage = true) => {
+  const loadTasks = useCallback(async (resetPage = true, explicitPage = null) => {
     if (!user?.name) return;
-    
+
     try {
+      const currentPage = resetPage ? 1 : (explicitPage ?? page);
       if (resetPage) setPage(1);
-      const currentPage = resetPage ? 1 : page;
-      
+
       const url = `${config.apiUrl}?page=${currentPage}&per_page=${perPage}&hide_completed=${hideCompleted}&search=${encodeURIComponent(searchQuery)}&user_name=${encodeURIComponent(user.name)}`;
       const response = await fetch(url);
       const data = await response.json();
-      
+
       if (resetPage) {
         setTasks(data.data || []);
       } else {
-        setTasks(prev => [...prev, ...(data.data || [])]);
+        setTasks(prev => {
+          const existingIds = new Set(prev.map(t => t.id));
+          const uniqueNew = (data.data || []).filter(t => !existingIds.has(t.id));
+          return [...prev, ...uniqueNew];
+        });
       }
-      
+
       setTotalPages(data.pagination?.total_pages || 1);
       setHasNext(data.pagination?.has_next || false);
       setLoading(false);
@@ -98,7 +102,7 @@ function TasksHub() {
   // Обновление при поиске/фильтрах
   useEffect(() => {
     loadTasks(true);
-  }, [searchQuery, hideCompleted]);
+  }, [searchQuery, hideCompleted, user?.name]);
 
   // SSE обновления
   useEffect(() => {
@@ -130,9 +134,10 @@ function TasksHub() {
 
   const handleLoadMore = () => {
     if (hasNext && !loadingMore) {
+      const nextPage = page + 1;
       setLoadingMore(true);
-      setPage(prev => prev + 1);
-      loadTasks(false);
+      setPage(nextPage);
+      loadTasks(false, nextPage);
     }
   };
 

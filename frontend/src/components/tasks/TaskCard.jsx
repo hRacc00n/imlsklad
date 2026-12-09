@@ -3,6 +3,7 @@ import IconButton from '../common/IconButton';
 import PhotoViewer from '../common/PhotoViewer';
 import { canEditTask, canDeleteTask } from '../../utils/taskPermissions';
 import { getAvailableActions } from '../../utils/taskActions';
+import { getTaskSlaInfo } from '../../utils/taskSla';
 import './TaskCard.css';
 
 function TaskCard({ 
@@ -47,6 +48,7 @@ function TaskCard({
   };
 
   const statusInfo = getStatusInfo();
+  const slaInfo = getTaskSlaInfo(task);
   
   const canEdit = canEditTask(currentUser, task);
   const canDelete = canDeleteTask(currentUser, task);
@@ -80,9 +82,17 @@ function TaskCard({
   };
 
   return (
-    <div className="task-card" onClick={handleClick}>
+    <div className={`task-card ${slaInfo?.level === 'overdue' ? 'is-overdue' : ''}`} onClick={handleClick}>
       <div className={`task-status-bar ${statusInfo.class}`}>
         <span>{statusInfo.label}</span>
+        {slaInfo && (
+          <span
+            className={`task-card-sla-badge sla-${slaInfo.level}`}
+            title={slaInfo.title}
+          >
+            ⏰ {slaInfo.label}
+          </span>
+        )}
         {has_errors && (
           <span className="task-error-badge" title="Есть отмеченные ошибки">
             ⚠️ Ошибка

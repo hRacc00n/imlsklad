@@ -33,6 +33,22 @@ function NewsHub() {
     loadNews();
   }, []);
 
+  useEffect(() => {
+    const handleSSEEvent = (event) => {
+      const data = event.detail;
+      if (
+        data?.type === 'news_created' ||
+        data?.type === 'news_hidden' ||
+        data?.type === 'news_deleted'
+      ) {
+        loadNews();
+      }
+    };
+
+    window.addEventListener('sse-message', handleSSEEvent);
+    return () => window.removeEventListener('sse-message', handleSSEEvent);
+  }, []);
+
   const handleBack = () => navigate('/');
 
   const handleCreate = async (values) => {
@@ -57,7 +73,8 @@ function NewsHub() {
     }
   };
 
-  const handleHide = async (newsId, isHidden) => {
+  const handleHide = async (e, newsId, isHidden) => {
+    e.stopPropagation();
     if (!isAdmin) return;
     try {
       const response = await fetch(`/api/calendar/news/${newsId}/hide`, {
@@ -77,11 +94,12 @@ function NewsHub() {
     }
   };
 
-  const handleDelete = async (newsId) => {
-    if (!isAdmin) return;
+  const handleDelete = async (e, newsItem) => {
+    e.stopPropagation();
+    if (!isAdmin && newsItem.author !== user?.name) return;
     if (!confirm('Удалить новость?')) return;
     try {
-      const response = await fetch(`/api/calendar/news/${newsId}`, {
+      const response = await fetch(`/api/calendar/news/${newsItem.id}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ author: user?.name }),
@@ -110,10 +128,12 @@ function NewsHub() {
   };
 
   const isNewsActive = (newsItem) => {
-    const today = new Date();
-    const showFrom = new Date(newsItem.show_from);
-    const showTo = new Date(newsItem.show_to);
-    return today >= showFrom && today <= showTo && !newsItem.is_hidden;
+    if (newsItem.is_hidden) return false;
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const fromStr = (newsItem.show_from || '').slice(0, 10);
+    const toStr = (newsItem.show_to || '').slice(0, 10);
+    return todayStr >= fromStr && todayStr <= toStr;
   };
 
   return (
@@ -176,20 +196,20 @@ function NewsHub() {
 
               <div className="news-card-actions">
                 {isAdmin && (
-                  <>
-                    <button
-                      className="news-card-btn-hide"
-                      onClick={() => handleHide(item.id, !item.is_hidden)}
-                    >
-                      {item.is_hidden ? '👁️ Показать' : '🙈 Скрыть'}
-                    </button>
-                    <button
-                      className="news-card-btn-delete"
-                      onClick={() => handleDelete(item.id)}
-                    >
-                      🗑️ Удалить
-                    </button>
-                  </>
+                  <button
+                    className="news-card-btn-hide"
+                    onClick={(e) => handleHide(e, item.id, !item.is_hidden)}
+                  >
+                    {item.is_hidden ? '👁️ Показать' : '🙈 Скрыть'}
+                  </button>
+                )}
+                {(isAdmin || item.author === user?.name) && (
+                  <button
+                    className="news-card-btn-delete"
+                    onClick={(e) => handleDelete(e, item)}
+                  >
+                    🗑️ Удалить
+                  </button>
                 )}
               </div>
             </div>

@@ -1,130 +1,178 @@
 .burger-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.3);
-  z-index: 200;
+  inset: 0;
+  z-index: 500;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   display: flex;
   justify-content: flex-end;
-  animation: fadeIn 0.2s ease;
+  animation: burgerFadeIn 0.18s ease-out;
 }
 
-.burger-menu {
-  background: #ffffff;
-  width: 280px;
-  max-width: 80vw;
-  height: 100%;
-  padding: 24px 20px;
+.burger-drawer {
+  width: min(320px, 86vw);
+  height: 100dvh;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-color);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
-  animation: slideIn 0.25s ease;
-  box-shadow: -8px 0 40px rgba(0, 0, 0, 0.1);
-  overflow-y: auto;
+  animation: burgerSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.burger-menu-header {
-  padding-bottom: 20px;
-  border-bottom: 1px solid #e2e8f0;
-  margin-bottom: 16px;
+.burger-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+}
+
+.burger-user-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.burger-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--bg-dark);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
+.burger-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .burger-user-name {
-  display: block;
-  font-size: 18px;
-  font-weight: 600;
-  color: #0f172a;
-  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .burger-role-badge {
-  display: inline-block;
-  padding: 3px 14px;
-  border-radius: 20px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
+  color: var(--primary);
+}
+
+.burger-close-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.burger-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 12px;
+}
+
+.burger-section-label {
+  padding: 8px 10px 6px;
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-
-.burger-role-badge.admin {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-.burger-role-badge.manager {
-  background: #dbeafe;
-  color: #1d4ed8;
-}
-
-.burger-role-badge.logist {
-  background: #fef3c7;
-  color: #d97706;
+  letter-spacing: 0.06em;
+  color: var(--text-subtle);
 }
 
 .burger-nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  margin-bottom: 12px;
 }
 
 .burger-link {
-  padding: 12px 14px;
-  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 11px;
   text-decoration: none;
-  font-size: 15px;
-  font-weight: 500;
-  border-radius: 10px;
-  transition: background 0.2s;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .burger-link:hover {
-  background: #f1f5f9;
+  background: var(--bg-muted);
+  color: var(--text-primary);
 }
 
-.burger-divider {
-  height: 1px;
-  background: #e2e8f0;
-  margin: 4px 0 8px 0;
+.burger-link.active {
+  background: var(--bg-dark);
+  color: #ffffff;
+}
+
+.burger-link.active .sidebar-hub-dot {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.burger-link.active .sidebar-count {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.burger-link-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.burger-footer {
+  padding: 12px 14px max(14px, env(safe-area-inset-bottom, 14px));
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-subtle);
 }
 
 .burger-logout-btn {
-  margin-top: 12px;
-  padding: 12px 14px;
-  background: transparent;
-  color: #ef4444;
-  border: 1px solid #fee2e2;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: center;
-  transition: background 0.2s;
   width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 11px;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 700;
 }
 
-.burger-logout-btn:hover {
-  background: #fee2e2;
-}
-
-/* Анимации */
-@keyframes fadeIn {
+@keyframes burgerFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-@keyframes slideIn {
-  from { transform: translateX(20px); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
-
-/* Мобильная версия */
-@media (max-width: 480px) {
-  .burger-menu {
-    width: 100%;
-    max-width: 100%;
-    padding: 20px 16px;
-  }
+@keyframes burgerSlideIn {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
 }

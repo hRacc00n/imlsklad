@@ -1,228 +1,133 @@
-/* ===== Хедер хаба ===== */
 .hub-header {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 0 20px 0;
-  flex-wrap: wrap;
+  gap: 14px;
+  box-shadow: var(--shadow-xs);
+}
+
+.hub-header-title-row {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  width: 100%;
-  max-width: 1280px;
-  margin: 0 auto;
+  flex-wrap: wrap;
 }
 
 .hub-header h1 {
   margin: 0;
-  font-size: 24px;
-  color: #1e293b;
-  flex-shrink: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.hub-sse-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hub-sse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
 }
 
 .hub-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
-  flex-shrink: 1;
-  min-width: 0;
+  flex: 1;
+  justify-content: flex-end;
 }
 
-/* ===== Чекбокс "Скрыть выполненные" ===== */
 .hub-filter-checkbox {
-  display: flex;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hub-filter-checkbox input {
+  accent-color: var(--primary);
+  width: 15px;
+  height: 15px;
+}
+
+.hub-btn-create {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  cursor: pointer;
-  font-size: 14px;
-  color: #475569;
-  user-select: none;
-  padding: 8px 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  transition: all 0.2s;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.hub-filter-checkbox:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
-
-.hub-filter-checkbox input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-  accent-color: #2563eb;
-  flex-shrink: 0;
-}
-
-.hub-filter-checkbox span {
-  font-weight: 500;
-}
-
-/* ===== SSE статус ===== */
-.hub-sse-status {
-  font-size: 12px;
-  margin-left: 4px;
-  animation: hub-pulse-green 2s infinite;
-}
-
-@keyframes hub-pulse-green {
-  0% { opacity: 0.5; }
-  50% { opacity: 1; }
-  100% { opacity: 0.5; }
-}
-
-/* ===== Кнопки ===== */
-.hub-btn-create {
-  padding: 8px 20px;
-  background: #2563eb;
-  color: white;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 10px;
   border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-  white-space: nowrap;
-  flex-shrink: 0;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.22);
+  transition: background-color 0.15s ease;
 }
 
 .hub-btn-create:hover {
-  background: #1d4ed8;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  background: var(--primary-hover);
 }
 
 .hub-btn-back {
-  padding: 8px 20px;
-  background: transparent;
-  color: #64748b;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-  white-space: nowrap;
-  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  transition: all 0.15s ease;
 }
 
 .hub-btn-back:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
-
-/* ============================================ */
-/* ===== Адаптация ===== */
-/* ============================================ */
-@media (max-width: 1024px) {
-  .hub-header h1 {
-    font-size: 22px;
-  }
-  
-  .hub-actions {
-    gap: 8px;
-  }
-  
-  .hub-filter-checkbox {
-    padding: 6px 10px;
-    font-size: 13px;
-  }
-  
-  .hub-btn-create,
-  .hub-btn-back {
-    padding: 6px 16px;
-    font-size: 13px;
-  }
+  background: var(--bg-muted);
+  color: var(--text-primary);
 }
 
 @media (max-width: 768px) {
   .hub-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 12px 0;
+    padding: 14px;
   }
-  
-  .hub-header h1 {
-    font-size: 20px;
-    text-align: center;
-  }
-  
-  .hub-actions {
-    justify-content: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  
-  .hub-filter-checkbox {
-    padding: 6px 12px;
-    font-size: 13px;
-    flex-shrink: 1;
-  }
-  
-  .hub-btn-create,
-  .hub-btn-back {
-    padding: 6px 14px;
-    font-size: 13px;
-    flex-shrink: 1;
-  }
-}
 
-@media (max-width: 480px) {
-  .hub-header {
-    padding: 8px 0;
-    gap: 8px;
-  }
-  
-  .hub-header h1 {
-    font-size: 18px;
-  }
-  
   .hub-actions {
-    gap: 6px;
+    width: 100%;
+    justify-content: stretch;
   }
-  
-  .hub-filter-checkbox {
-    padding: 4px 10px;
-    font-size: 12px;
-    border-radius: 6px;
-  }
-  
-  .hub-filter-checkbox input[type="checkbox"] {
-    width: 14px;
-    height: 14px;
-  }
-  
+
   .hub-btn-create {
-    padding: 5px 12px;
-    font-size: 12px;
-    border-radius: 6px;
-  }
-  
-  .hub-btn-back {
-    padding: 5px 12px;
-    font-size: 12px;
-    border-radius: 6px;
-  }
-}
-
-@media (max-width: 360px) {
-  .hub-actions {
-    gap: 4px;
-  }
-  
-  .hub-filter-checkbox {
-    font-size: 11px;
-    padding: 4px 8px;
-  }
-  
-  .hub-btn-create,
-  .hub-btn-back {
-    font-size: 11px;
-    padding: 4px 10px;
+    flex: 1;
+    justify-content: center;
   }
 }

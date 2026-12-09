@@ -95,7 +95,7 @@ function DateRangePicker({
             ranges={[selection]}
             onChange={handleSelect}
             locale={ru}
-            rangeColors={['#667eea']}
+            rangeColors={['#2563eb']}
             minDate={new Date()}
             showMonthAndYearPickers={true}
             months={2}

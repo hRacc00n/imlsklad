@@ -28,6 +28,7 @@ export function useTasks(config = {}) {
     
     try {
       const response = await fetch(url, {
+        credentials: 'include',
         ...options,
         headers: {
           'Content-Type': 'application/json',

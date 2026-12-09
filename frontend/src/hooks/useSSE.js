@@ -4,28 +4,37 @@ import { getApiBaseUrl } from '../utils/api';
 export function useSSE(userName, onMessage) {
   const [status, setStatus] = useState('disconnected');
   const [isConnected, setIsConnected] = useState(false);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const eventSourceRef = useRef(null);
   const reconnectTimeoutRef = useRef(null);
   const mountedRef = useRef(true);
+  const onMessageRef = useRef(onMessage);
+
+  useEffect(() => {
+    onMessageRef.current = onMessage;
+  }, [onMessage]);
 
   useEffect(() => {
     mountedRef.current = true;
-    
+
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
       eventSourceRef.current = null;
     }
 
-    if (!userName) {
+    if (!userName || userName === 'Unknown') {
+      setStatus('disconnected');
+      setIsConnected(false);
       return;
     }
 
-    const clientId = `client_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+    const clientId = `client_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const baseUrl = getApiBaseUrl();
-    const url = `${baseUrl}/api/events/stream?client_id=${clientId}&user=${encodeURIComponent(userName)}`;
-    
+    const url = `${baseUrl}/api/events/stream?client_id=${encodeURIComponent(clientId)}`;
+
     console.log('[SSE] Connecting to:', url);
-    const es = new EventSource(url);
+    setStatus('connecting');
+    const es = new EventSource(url, { withCredentials: true });
     eventSourceRef.current = es;
 
     es.onopen = () => {
@@ -33,7 +42,7 @@ export function useSSE(userName, onMessage) {
       console.log('[SSE] Connected ✅');
       setStatus('connected');
       setIsConnected(true);
-      
+
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
         reconnectTimeoutRef.current = null;
@@ -43,12 +52,8 @@ export function useSSE(userName, onMessage) {
     es.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        console.log('[SSE] ===== RECEIVED =====');
-        console.log('[SSE] Type:', data.type);
-        console.log('[SSE] Full data:', data);
-        
-        if (onMessage) {
-          onMessage(data);
+        if (onMessageRef.current) {
+          onMessageRef.current(data);
         }
       } catch (err) {
         console.error('[SSE] Parse error:', err);
@@ -57,26 +62,19 @@ export function useSSE(userName, onMessage) {
 
     es.onerror = (err) => {
       if (!mountedRef.current) return;
-      
       console.log('[SSE] Error:', err, 'readyState:', es.readyState);
-      
+
       if (es.readyState === EventSource.CLOSED) {
         setStatus('disconnected');
         setIsConnected(false);
-        
+
         if (reconnectTimeoutRef.current) {
           clearTimeout(reconnectTimeoutRef.current);
         }
         reconnectTimeoutRef.current = setTimeout(() => {
           if (mountedRef.current) {
             console.log('[SSE] Reconnecting...');
-            // Пересоздаём соединение
-            if (eventSourceRef.current) {
-              eventSourceRef.current.close();
-              eventSourceRef.current = null;
-            }
-            // Повторно запускаем эффект через обновление состояния
-            setStatus('reconnecting');
+            setReconnectAttempt((prev) => prev + 1);
           }
         }, 3000);
       }
@@ -84,12 +82,12 @@ export function useSSE(userName, onMessage) {
 
     return () => {
       mountedRef.current = false;
-      
+
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
         reconnectTimeoutRef.current = null;
       }
-      
+
       if (eventSourceRef.current) {
         console.log('[SSE] Closing connection');
         eventSourceRef.current.close();
@@ -98,7 +96,7 @@ export function useSSE(userName, onMessage) {
         setIsConnected(false);
       }
     };
-  }, [userName]);
+  }, [userName, reconnectAttempt]);
 
   return { status, isConnected };
 }

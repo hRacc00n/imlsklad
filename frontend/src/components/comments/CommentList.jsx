@@ -10,7 +10,7 @@ function CommentList({ taskId, currentUser }) {
 
   const loadComments = async () => {
     try {
-      const response = await fetch(`/api/tasks/${taskId}/comments`);
+      const response = await fetch(`/api/tasks/${taskId}/comments`, { credentials: 'include' });
       const data = await response.json();
       setComments(data);
       setLoading(false);
@@ -51,6 +51,7 @@ function CommentList({ taskId, currentUser }) {
     try {
       const response = await fetch(`/api/tasks/${taskId}/comments`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           author: currentUser?.name || 'Неизвестно',
@@ -74,6 +75,7 @@ function CommentList({ taskId, currentUser }) {
     try {
       const response = await fetch(`/api/comments/${commentId}`, {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           author: currentUser?.name || 'Неизвестно',
@@ -95,6 +97,7 @@ function CommentList({ taskId, currentUser }) {
     try {
       const response = await fetch(`/api/comments/${commentId}`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           author: currentUser?.name || 'Неизвестно',

@@ -175,7 +175,7 @@
 
 .gallery-modal-save-btn {
   margin-top: 12px;
-  background: #667eea;
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 8px;
@@ -188,7 +188,7 @@
 }
 
 .gallery-modal-save-btn:hover {
-  background: #5a6fd6;
+  background: #1d4ed8;
 }
 
 .gallery-modal-save-btn:disabled {
@@ -202,7 +202,7 @@
   padding: 14px 16px;
   border-radius: 8px;
   margin-bottom: 20px;
-  border-left: 3px solid #667eea;
+  border-left: 3px solid #2563eb;
 }
 
 .gallery-modal-description p {
@@ -313,8 +313,8 @@
 
 .gallery-modal-comment-edit textarea:focus {
   outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .gallery-modal-comment-edit-actions {
@@ -342,12 +342,12 @@
 }
 
 .gallery-modal-comment-edit-actions button:last-child {
-  background: #667eea;
+  background: #2563eb;
   color: white;
 }
 
 .gallery-modal-comment-edit-actions button:last-child:hover {
-  background: #5a6fd6;
+  background: #1d4ed8;
 }
 
 .gallery-modal-comment-edit-actions button:last-child:disabled {
@@ -376,13 +376,13 @@
 
 .gallery-modal-comment-input textarea:focus {
   outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .gallery-modal-comment-input button {
   padding: 10px 24px;
-  background: #667eea;
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 8px;
@@ -395,7 +395,7 @@
 }
 
 .gallery-modal-comment-input button:hover {
-  background: #5a6fd6;
+  background: #1d4ed8;
 }
 
 .gallery-modal-comment-input button:disabled {

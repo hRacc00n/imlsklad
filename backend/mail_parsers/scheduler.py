@@ -16,8 +16,11 @@ import os
 import email
 import base64
 import uuid
+import re
+from utils.security import ALLOWED_DOCUMENT_EXTENSIONS, get_safe_extension
 import imaplib
 from services.notification_service import NotificationService
+from services.sla_service import run_daily_overdue_reminder
 from dotenv import load_dotenv
 
 # Загружаем .env
@@ -268,52 +271,49 @@ class MailScheduler:
                 log(f"[DEBUG] Committed")
                 
                 db.refresh(new_task)
-                log(f"[DEBUG] Refreshed, task ID: {new_task.id}")
-                
-                # ===== УВЕДОМЛЕНИЯ ПОЛЬЗОВАТЕЛЯМ С ДОСТУПОМ К ХАБУ =====
-                try:
-                    log(f"[DEBUG] === START sending notifications for air_traffic task #{new_task.id} ===")
-                    log(f"[DEBUG] awb: {awb_number}")
-                    log(f"[DEBUG] task_id: {new_task.id}")
-                    
-                    NotificationService.send_to_hub(
-                        hub_type='air_traffic',
-                        supplier=city,
-                        task_id=new_task.id,
-                        author=None
-                    )
-                    log(f"[DEBUG] === FINISH notifications for air_traffic task #{new_task.id} ===")
-                except Exception as e:
-                    log(f"[ERROR] Notification error: {e}")
-                    import traceback
-                    log(traceback.format_exc())
-                
-                # Отправляем SSE событие
-                sse_publisher.publish('task_created', {
-                    'task_id': new_task.id,
-                    'type': 'air_traffic',
-                    'task': {
-                        'id': new_task.id,
-                        'title': title,
-                        'awb_number': awb_number,
-                        'city': city,
-                        'image': image_path,
-                        'file': file_data,
-                        'created_at': (new_task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M') if new_task.created_at else '',
-                        'status': 'new',
-                        'comments_count': 0
-                    }
-                })
-                log(f"[DEBUG] SSE event published")
-                
-                # Отправляем обновление статистики
-                sse_publisher.publish('hub_stats_updated', {
-                    'hub_type': 'air_traffic',
-                    'action': 'created'
-                })
-                log(f"[DEBUG] Stats SSE event published")
-                
-                return new_task.id
+                created_task_id = new_task.id
+                created_at_str = (new_task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M') if new_task.created_at else ''
+                log(f"[DEBUG] Refreshed, task ID: {created_task_id}")
+
+            # ===== УВЕДОМЛЕНИЯ И SSE ПОСЛЕ ЗАКРЫТИЯ СЕССИИ БД =====
+            sse_publisher.publish('task_created', {
+                'task_id': created_task_id,
+                'type': 'air_traffic',
+                'task': {
+                    'id': created_task_id,
+                    'title': title,
+                    'awb_number': awb_number,
+                    'city': city,
+                    'image': image_path,
+                    'file': file_data,
+                    'created_at': created_at_str,
+                    'status': 'new',
+                    'comments_count': 0
+                }
+            })
+            log(f"[DEBUG] SSE event published")
+
+            sse_publisher.publish('hub_stats_updated', {
+                'hub_type': 'air_traffic',
+                'action': 'created'
+            })
+            log(f"[DEBUG] Stats SSE event published")
+
+            try:
+                log(f"[DEBUG] === START sending notifications for air_traffic task #{created_task_id} ===")
+                NotificationService.send_to_hub(
+                    hub_type='air_traffic',
+                    supplier=city,
+                    task_id=created_task_id,
+                    author=None
+                )
+                log(f"[DEBUG] === FINISH notifications for air_traffic task #{created_task_id} ===")
+            except Exception as e:
+                log(f"[ERROR] Notification error: {e}")
+                import traceback
+                log(traceback.format_exc())
+
+            return created_task_id
                 
         except Exception as e:
             log(f"[ERROR] Creating airtraffic task: {e}")
@@ -382,14 +382,22 @@ class MailScheduler:
                                             else:
                                                 decoded_filename += part_text
                                         
+                                        ext = get_safe_extension(decoded_filename, ALLOWED_DOCUMENT_EXTENSIONS)
+                                        if not ext:
+                                            log(f"[SECURITY] Пропущено вложение с недопустимым расширением: {decoded_filename}")
+                                            continue
+
+                                        clean_tracking = re.sub(r'[^A-Za-z0-9_-]', '', str(tracking or 'inv'))
                                         unique_id = uuid.uuid4().hex[:8]
-                                        safe_filename = f"task_{tracking}_{unique_id}_{decoded_filename}"
+                                        safe_filename = f"task_{clean_tracking}_{unique_id}.{ext}"
                                         filepath = os.path.join(upload_dir, safe_filename)
-                                        
+
                                         payload = part.get_payload(decode=True)
+                                        if not payload:
+                                            continue
                                         with open(filepath, 'wb') as f:
                                             f.write(payload)
-                                        
+
                                         saved_files.append({
                                             'name': decoded_filename,
                                             'path': f"/uploads/invoices/{safe_filename}"
@@ -435,51 +443,50 @@ class MailScheduler:
                 log(f"[DEBUG] Committed")
                 
                 db.refresh(new_task)
-                log(f"[DEBUG] Refreshed, task ID: {new_task.id}")
+                created_task_id = new_task.id
+                created_at_str = (new_task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M') if new_task.created_at else ''
+                log(f"[DEBUG] Refreshed, task ID: {created_task_id}")
 
-                try:
-                    log(f"[DEBUG] === START sending notifications for invoice task #{new_task.id} ===")
-                    log(f"[DEBUG] supplier: {data.get('supplier', 'Неизвестно')}")
-                    log(f"[DEBUG] task_id: {new_task.id}")
-                    
-                    NotificationService.send_to_hub(
-                        hub_type='invoices',
-                        supplier=data.get('supplier', 'Неизвестно'),
-                        task_id=new_task.id,
-                        author=None
-                    )
-                    log(f"[DEBUG] === FINISH notifications for invoice task #{new_task.id} ===")
-                except Exception as e:
-                    log(f"[ERROR] Notification error: {e}")
-                    import traceback
-                    log(traceback.format_exc())
-                
-                sse_publisher.publish('task_created', {
-                    'task_id': new_task.id,
-                    'type': 'invoices',
-                    'task': {
-                        'id': new_task.id,
-                        'title': data.get('title', ''),
-                        'supplier': data.get('supplier', ''),
-                        'city': data.get('city', ''),
-                        'amount': data.get('amount', ''),
-                        'initiator': data.get('initiator', ''),
-                        'comment': data.get('comment', ''),
-                        'created_at': (new_task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M') if new_task.created_at else '',
-                        'status': 'new',
-                        'files': saved_files,
-                        'comments_count': 0
-                    }
-                })
-                log(f"[DEBUG] SSE event published")
-                
-                sse_publisher.publish('hub_stats_updated', {
-                    'hub_type': 'invoices',
-                    'action': 'created'
-                })
-                log(f"[DEBUG] Stats SSE event published")
-                
-                return new_task.id
+            sse_publisher.publish('task_created', {
+                'task_id': created_task_id,
+                'type': 'invoices',
+                'task': {
+                    'id': created_task_id,
+                    'title': data.get('title', ''),
+                    'supplier': data.get('supplier', ''),
+                    'city': data.get('city', ''),
+                    'amount': data.get('amount', ''),
+                    'initiator': data.get('initiator', ''),
+                    'comment': data.get('comment', ''),
+                    'created_at': created_at_str,
+                    'status': 'new',
+                    'files': saved_files,
+                    'comments_count': 0
+                }
+            })
+            log(f"[DEBUG] SSE event published")
+
+            sse_publisher.publish('hub_stats_updated', {
+                'hub_type': 'invoices',
+                'action': 'created'
+            })
+            log(f"[DEBUG] Stats SSE event published")
+
+            try:
+                log(f"[DEBUG] === START sending notifications for invoice task #{created_task_id} ===")
+                NotificationService.send_to_hub(
+                    hub_type='invoices',
+                    supplier=data.get('supplier', 'Неизвестно'),
+                    task_id=created_task_id,
+                    author=None
+                )
+                log(f"[DEBUG] === FINISH notifications for invoice task #{created_task_id} ===")
+            except Exception as e:
+                log(f"[ERROR] Notification error: {e}")
+                import traceback
+                log(traceback.format_exc())
+
+            return created_task_id
                 
         except Exception as e:
             log(f"[ERROR] Creating invoice task: {e}")
@@ -555,53 +562,50 @@ class MailScheduler:
                 log(f"[DEBUG] Committed")
                 
                 db.refresh(new_task)
-                log(f"[DEBUG] Refreshed, task ID: {new_task.id}")
-                
-                # ===== УВЕДОМЛЕНИЯ ПОЛЬЗОВАТЕЛЯМ С ДОСТУПОМ К ХАБУ =====
-                try:
-                    log(f"[DEBUG] === START sending notifications for {hub_type} task #{new_task.id} ===")
-                    log(f"[DEBUG] supplier: {data.get('contractor', 'Неизвестно')}")
-                    log(f"[DEBUG] task_id: {new_task.id}")
-                    
-                    NotificationService.send_to_hub(
-                        hub_type=hub_type,  # 'regions' или 'spb'
-                        supplier=data.get('contractor', 'Неизвестно'),
-                        task_id=new_task.id,
-                        author=None  # Автоматическая задача
-                    )
-                    log(f"[DEBUG] === FINISH notifications for {hub_type} task #{new_task.id} ===")
-                except Exception as e:
-                    log(f"[ERROR] Notification error: {e}")
-                    import traceback
-                    log(traceback.format_exc())
-                
-                # Отправляем SSE событие
-                sse_publisher.publish('task_created', {
-                    'task_id': new_task.id,
-                    'type': hub_type,
-                    'task': {
-                        'id': new_task.id,
-                        'title': title,
-                        'order_number': data.get('order_number', ''),
-                        'subdivision': data.get('subdivision', ''),
-                        'contractor': data.get('contractor', ''),
-                        'initiator': data.get('initiator', ''),
-                        'comment': data.get('comment', ''),
-                        'created_at': (new_task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M') if new_task.created_at else '',
-                        'status': 'new',
-                        'comments_count': 0
-                    }
-                })
-                log(f"[DEBUG] SSE event published")
-                
-                # Отправляем обновление статистики
-                sse_publisher.publish('hub_stats_updated', {
-                    'hub_type': hub_type,
-                    'action': 'created'
-                })
-                log(f"[DEBUG] Stats SSE event published")
-                
-                return new_task.id
+                created_task_id = new_task.id
+                created_at_str = (new_task.created_at + timedelta(hours=3)).strftime('%Y-%m-%d %H:%M') if new_task.created_at else ''
+                log(f"[DEBUG] Refreshed, task ID: {created_task_id}")
+
+            # ===== УВЕДОМЛЕНИЯ И SSE ПОСЛЕ ЗАКРЫТИЯ СЕССИИ БД =====
+            sse_publisher.publish('task_created', {
+                'task_id': created_task_id,
+                'type': hub_type,
+                'task': {
+                    'id': created_task_id,
+                    'title': title,
+                    'order_number': data.get('order_number', ''),
+                    'subdivision': data.get('subdivision', ''),
+                    'contractor': data.get('contractor', ''),
+                    'initiator': data.get('initiator', ''),
+                    'comment': data.get('comment', ''),
+                    'created_at': created_at_str,
+                    'status': 'new',
+                    'comments_count': 0
+                }
+            })
+            log(f"[DEBUG] SSE event published")
+
+            sse_publisher.publish('hub_stats_updated', {
+                'hub_type': hub_type,
+                'action': 'created'
+            })
+            log(f"[DEBUG] Stats SSE event published")
+
+            try:
+                log(f"[DEBUG] === START sending notifications for {hub_type} task #{created_task_id} ===")
+                NotificationService.send_to_hub(
+                    hub_type=hub_type,  # 'regions' или 'spb'
+                    supplier=data.get('contractor', 'Неизвестно'),
+                    task_id=created_task_id,
+                    author=None  # Автоматическая задача
+                )
+                log(f"[DEBUG] === FINISH notifications for {hub_type} task #{created_task_id} ===")
+            except Exception as e:
+                log(f"[ERROR] Notification error: {e}")
+                import traceback
+                log(traceback.format_exc())
+
+            return created_task_id
                 
         except Exception as e:
             log(f"[ERROR] Creating otgruzka task: {e}")
@@ -641,6 +645,11 @@ class MailScheduler:
                 self.process_airtraffic()
             except Exception as e:
                 log(f"[SCHEDULER] Error in airtraffic: {e}")
+
+            try:
+                run_daily_overdue_reminder()
+            except Exception as e:
+                log(f"[SCHEDULER] Error in daily SLA reminder: {e}")
             
             for _ in range(self.interval):
                 if not self.running:

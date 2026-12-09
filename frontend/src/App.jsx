@@ -34,10 +34,11 @@ import ErrorTypesPage from './pages/ErrorTypesPage';
 import ComplaintCategoriesPage from './pages/ComplaintCategoriesPage';
 import ComplaintsPage from './pages/ComplaintsPage';
 import StatisticsPage from './pages/StatisticsPage';
+import OfflineIndicator from './components/common/OfflineIndicator';
 import './App.css';
 
 function App() {
-  const { user, login, logout } = useAuth();
+  const { user, authLoading, login, logout } = useAuth();
   const location = useLocation();
   const { 
     openModal, 
@@ -66,7 +67,7 @@ function App() {
         : `/api/tasks/${taskId}`;
       
       // Загружаем задачу и открываем модалку
-      fetch(apiUrl)
+      fetch(apiUrl, { credentials: 'include' })
         .then(r => r.json())
         .then(task => {
           const modalType = taskType === 'personal_task' ? 'personal_task' : (task.type || 'arrival');
@@ -87,7 +88,7 @@ function App() {
             ? `/api/personal-tasks/${task_id}`
             : `/api/tasks/${task_id}`;
           
-          const response = await fetch(apiUrl);
+          const response = await fetch(apiUrl, { credentials: 'include' });
           const task = await response.json();
           const modalType = task_type === 'personal_task' ? 'personal_task' : (task.type || 'arrival');
           openModal(task, modalType);
@@ -108,6 +109,7 @@ function App() {
     try {
       const response = await fetch('/api/personal-tasks', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: values.title,
@@ -141,6 +143,7 @@ function App() {
     try {
       const response = await fetch('/api/calendar/news', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
       });
@@ -163,6 +166,14 @@ function App() {
 
   if (location.pathname === '/receipt') {
     return <ReceiptPage />;
+  }
+
+  if (authLoading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', color: '#64748b' }}>
+        Проверка сессии...
+      </div>
+    );
   }
 
   if (!user) {
@@ -189,7 +200,10 @@ function App() {
           <Route path="/hub/gallery" element={<GalleryHub />} />
           
           {/* Админка */}
-          <Route path="/admin" element={<AdminLayout />}>
+            <Route
+              path="/admin"
+              element={user.role === 'admin' ? <AdminLayout /> : <Navigate to="/" replace />}
+            >
             <Route path="users" element={<UsersPage user={user} onLogout={logout} />} />
             <Route path="roles" element={<RolesPage />} />
             <Route path="system" element={<SystemPage />} />
@@ -224,6 +238,8 @@ function App() {
         onSubmit={handleCreateNews}
         currentUser={user}
       />
+
+      <OfflineIndicator />
     </AppProvider>
   );
 }

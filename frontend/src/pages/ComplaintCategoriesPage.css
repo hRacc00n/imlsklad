@@ -253,3 +253,10 @@
     padding: 28px 20px;
   }
 }
+
+.categories-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}

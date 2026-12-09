@@ -7,7 +7,7 @@ import FileList from '../common/FileList';
 import './PersonalTaskModal.css';
 
 function PersonalTaskModal() {
-  const { isOpen, task, closeModal } = useModal();
+  const { isOpen, task, closeModal, updateTask } = useModal();
   const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [comments, setComments] = useState([]);
@@ -18,10 +18,10 @@ function PersonalTaskModal() {
 
   // Загрузка подпунктов и комментариев при открытии
   useEffect(() => {
-    if (isOpen && task) {
+    if (isOpen && task?.id) {
       loadTaskData();
     }
-  }, [isOpen, task]);
+  }, [isOpen, task?.id]);
 
   const loadTaskData = async () => {
     if (!task?.id) return;
@@ -94,16 +94,16 @@ function PersonalTaskModal() {
       const response = await fetch(`/api/personal-tasks/items/${itemId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           is_completed: isCompleted,
-          user_name: user?.name || ''  // <-- ДОБАВИТЬ
+          user_name: user?.name || '',
         }),
       });
       const data = await response.json();
-      if (data.success) {
+      if (data.success && data.task) {
         setItems(data.task.items || []);
-        if (data.task.status === 'completed') {
-          task.status = 'completed';
+        if (updateTask) {
+          updateTask(data.task);
         }
       }
     } catch (err) {
@@ -120,9 +120,11 @@ function PersonalTaskModal() {
         body: JSON.stringify({ user_name: user?.name }),
       });
       const data = await response.json();
-      if (data.success) {
-        task.status = 'completed';
+      if (data.success && data.task) {
         setItems(data.task.items || []);
+        if (updateTask) {
+          updateTask(data.task);
+        }
       } else {
         alert(data.message || 'Ошибка при выполнении задачи');
       }

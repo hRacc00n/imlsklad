@@ -5,57 +5,31 @@ from db.database import get_db
 from db.models import PersonalTask, TaskItem, Duty, Vacation, News
 from utils.file_loader import load_json
 from routes.sse import sse_publisher
+from utils.security import admin_required, get_current_user, is_current_user_admin, login_required
 
 def register_calendar_routes(app):
     
     # ===== GET: Получить события за месяц =====
-    @app.route('/api/calendar/events', methods=['GET'])
-    def get_calendar_events():
-        year = request.args.get('year', type=int)
-        month = request.args.get('month', type=int)
-        user_name = request.args.get('user_name', '')
-        
-        if not year or not month:
-            return jsonify({'error': 'year and month required'}), 400
-        
-        if not user_name:
-            return jsonify({'error': 'user_name required'}), 400
-        
-        # Определяем начало и конец месяца
+    
+    def _build_calendar_events(year, month, user_name):
+        """Собирает все события и точки календаря за указанный месяц для пользователя."""
         start_date = datetime(year, month, 1, 0, 0, 0)
         if month == 12:
             end_date = datetime(year + 1, 1, 1, 0, 0, 0)
         else:
             end_date = datetime(year, month + 1, 1, 0, 0, 0)
-        
+
         events = []
-        
+
         with get_db() as db:
             # ===== 1. Личные задачи =====
-            # Получаем ВСЕ задачи с дедлайном (без фильтрации по месяцу)
             tasks = db.query(PersonalTask).filter(
                 PersonalTask.due_date.isnot(None)
             ).all()
-            
-            # Загружаем пользователей для определения ролей и доступа
-            users = load_json('users.json')
-            roles = load_json('roles.json')
-            
-            # Определяем, какие задачи видны пользователю
-            user_roles = []
-            for u in users:
-                if u.get('name') == user_name:
-                    user_role_key = u.get('role', '')
-                    for r in roles:
-                        if r.get('role_key') == user_role_key:
-                            user_roles = r.get('hub_access', [])
-                            break
-                    break
-            
+
             today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-            
+
             for task in tasks:
-                # Проверяем, видит ли пользователь задачу
                 is_author = task.author == user_name
                 is_assigned = False
                 if task.assigned_to:
@@ -63,25 +37,19 @@ def register_calendar_routes(app):
                         assigned_list = json.loads(task.assigned_to)
                         if user_name in assigned_list:
                             is_assigned = True
-                    except:
+                    except Exception:
                         pass
-                
+
                 if not is_author and not is_assigned:
                     continue
-                
-                # Если задача выполнена — пропускаем
-                # (фильтрация будет на фронтенде через чекбокс "Скрыть выполненные")
-                
-                # Нормализуем дату дедлайна
+
                 due_date_normalized = task.due_date.replace(hour=0, minute=0, second=0, microsecond=0)
 
-                # Получаем подпункты задачи
                 items = db.query(TaskItem).filter(TaskItem.task_id == task.id).all()
                 items_count = len(items)
                 completed_items_count = sum(1 for item in items if item.is_completed)
-                
-                # ===== ТОЧКИ В КАЛЕНДАРЕ (всегда только в день дедлайна) =====
-                # Проверяем, попадает ли день дедлайна в текущий месяц
+
+                # Точки в календаре (всегда только в день дедлайна)
                 if start_date <= due_date_normalized < end_date:
                     events.append({
                         'id': task.id,
@@ -95,10 +63,9 @@ def register_calendar_routes(app):
                         'author': task.author,
                         '_is_dot': True,
                     })
-                
-                # ===== СПИСОК СОБЫТИЙ (зависит от show_only_on_day) =====
+
+                # Список событий
                 if task.show_only_on_day:
-                    # Показываем только в день дедлайна (если попадает в текущий месяц)
                     if start_date <= due_date_normalized < end_date:
                         events.append({
                             'id': task.id,
@@ -117,12 +84,9 @@ def register_calendar_routes(app):
                             '_is_event': True,
                         })
                 else:
-                    # Показываем каждый день от СЕГОДНЯ до дедлайна
-                    # НО для выполненных задач — ТОЛЬКО в день дедлайна!
                     is_completed = task.status == 'completed'
-                    
+
                     if is_completed:
-                        # Выполненные задачи показываем только в день дедлайна
                         if start_date <= due_date_normalized < end_date:
                             days_left = (due_date_normalized - today).days
                             events.append({
@@ -142,11 +106,9 @@ def register_calendar_routes(app):
                                 '_is_event': True,
                             })
                     else:
-                        # Проверяем, просрочена ли задача
                         is_overdue = due_date_normalized < today
-                        
+
                         if is_overdue:
-                            # Просроченные задачи показываем только сегодня (если сегодня в текущем месяце)
                             if start_date <= today < end_date:
                                 days_overdue = (today - due_date_normalized).days
                                 events.append({
@@ -159,29 +121,19 @@ def register_calendar_routes(app):
                                     'is_completed': False,
                                     'priority': task.priority,
                                     'show_only_on_day': False,
-                                    'days_left': -days_overdue,  # отрицательное число = просрочена
+                                    'days_left': -days_overdue,
                                     'author': task.author,
                                     'items_count': items_count,
                                     'completed_items_count': completed_items_count,
                                     '_is_event': True,
                                 })
                         else:
-                            # Активные задачи показываем каждый день от сегодня до дедлайна
-                            current_date = task.created_at.replace(hour=0, minute=0, second=0, microsecond=0)
-                            
-                            # Если задача создана раньше сегодня — начинаем с сегодня
-                            if current_date < today:
-                                current_date = today
-                            
-                            # Если задача создана в будущем — начинаем с даты создания
-                            if current_date < task.created_at.replace(hour=0, minute=0, second=0, microsecond=0):
-                                current_date = task.created_at.replace(hour=0, minute=0, second=0, microsecond=0)
-                            
-                            # Не показываем дни до начала месяца (для текущего месяца)
-                            if current_date < start_date:
-                                current_date = start_date
-                            
-                            # Цикл до дедлайна, но только в пределах текущего месяца
+                            created_day = (
+                                task.created_at.replace(hour=0, minute=0, second=0, microsecond=0)
+                                if task.created_at else today
+                            )
+                            current_date = max(today, created_day, start_date)
+
                             while current_date < end_date and current_date <= due_date_normalized:
                                 days_left = (due_date_normalized - current_date).days
                                 events.append({
@@ -201,7 +153,7 @@ def register_calendar_routes(app):
                                     '_is_event': True,
                                 })
                                 current_date += timedelta(days=1)
-            
+
             # ===== 2. Дежурства =====
             duties = db.query(Duty).filter(
                 Duty.date_start < end_date,
@@ -209,15 +161,10 @@ def register_calendar_routes(app):
             ).all()
 
             for duty in duties:
-                # Нормализуем даты
                 start_normalized = duty.date_start.replace(hour=0, minute=0, second=0, microsecond=0)
                 end_normalized = duty.date_end.replace(hour=0, minute=0, second=0, microsecond=0)
-                
-                # Точки в сетке (каждый день от начала до конца)
-                current_date = start_normalized
-                if current_date < start_date:
-                    current_date = start_date
-                
+
+                current_date = max(start_normalized, start_date)
                 while current_date < end_date and current_date <= end_normalized:
                     events.append({
                         'id': duty.id,
@@ -227,14 +174,6 @@ def register_calendar_routes(app):
                         'date_end': end_normalized.isoformat(),
                         '_is_dot': True,
                     })
-                    current_date += timedelta(days=1)
-                
-                # Событие в списке (каждый день от начала до конца)
-                current_date = start_normalized
-                if current_date < start_date:
-                    current_date = start_date
-                
-                while current_date < end_date and current_date <= end_normalized:
                     events.append({
                         'id': duty.id,
                         'type': 'duty',
@@ -244,7 +183,7 @@ def register_calendar_routes(app):
                         '_is_event': True,
                     })
                     current_date += timedelta(days=1)
-            
+
             # ===== 3. Отпуска =====
             vacations = db.query(Vacation).filter(
                 Vacation.date_start < end_date,
@@ -252,15 +191,10 @@ def register_calendar_routes(app):
             ).all()
 
             for vacation in vacations:
-                # Нормализуем даты
                 start_normalized = vacation.date_start.replace(hour=0, minute=0, second=0, microsecond=0)
                 end_normalized = vacation.date_end.replace(hour=0, minute=0, second=0, microsecond=0)
-                
-                # Точки в сетке (каждый день от начала до конца)
-                current_date = start_normalized
-                if current_date < start_date:
-                    current_date = start_date
-                
+
+                current_date = max(start_normalized, start_date)
                 while current_date < end_date and current_date <= end_normalized:
                     events.append({
                         'id': vacation.id,
@@ -270,14 +204,6 @@ def register_calendar_routes(app):
                         'date_end': end_normalized.isoformat(),
                         '_is_dot': True,
                     })
-                    current_date += timedelta(days=1)
-                
-                # Событие в списке (каждый день от начала до конца)
-                current_date = start_normalized
-                if current_date < start_date:
-                    current_date = start_date
-                
-                while current_date < end_date and current_date <= end_normalized:
                     events.append({
                         'id': vacation.id,
                         'type': 'vacation',
@@ -287,22 +213,19 @@ def register_calendar_routes(app):
                         '_is_event': True,
                     })
                     current_date += timedelta(days=1)
-            
+
             # ===== 4. Новости =====
-            # Получаем новости, которые не скрыты и попадают в период показа
             news = db.query(News).filter(
                 News.is_hidden == False,
                 News.show_from <= end_date,
                 News.show_to >= start_date
             ).all()
-            
+
             for item in news:
-                # Нормализуем даты
                 event_date_normalized = item.event_date.replace(hour=0, minute=0, second=0, microsecond=0)
                 show_from_normalized = item.show_from.replace(hour=0, minute=0, second=0, microsecond=0)
                 show_to_normalized = item.show_to.replace(hour=0, minute=0, second=0, microsecond=0)
-                
-                # ===== ТОЧКА В КАЛЕНДАРЕ (только в день события) =====
+
                 if start_date <= event_date_normalized < end_date:
                     events.append({
                         'id': item.id,
@@ -313,13 +236,8 @@ def register_calendar_routes(app):
                         'date': event_date_normalized.isoformat(),
                         '_is_dot': True,
                     })
-                
-                # ===== СПИСОК СОБЫТИЙ (от show_from до show_to) =====
-                # Начинаем с show_from или с начала месяца
-                current_date = show_from_normalized
-                if current_date < start_date:
-                    current_date = start_date
-                
+
+                current_date = max(show_from_normalized, start_date)
                 while current_date < end_date and current_date <= show_to_normalized:
                     days_left = (event_date_normalized - current_date).days
                     events.append({
@@ -333,95 +251,82 @@ def register_calendar_routes(app):
                         '_is_event': True,
                     })
                     current_date += timedelta(days=1)
-        
-        # Загружаем пользователей для отображения имён
+
         users = load_json('users.json')
         user_map = {u.get('id'): u.get('name', 'Неизвестно') for u in users}
-        
-        # Обогащаем события именами пользователей
+
         for event in events:
             if event.get('user_id'):
                 event['user_name'] = user_map.get(event['user_id'], 'Неизвестно')
-        
+
+        return events
+
+    # ===== GET: Получить события за месяц =====
+    @app.route('/api/calendar/events', methods=['GET'])
+    @login_required
+    def get_calendar_events():
+        year = request.args.get('year', type=int)
+        month = request.args.get('month', type=int)
+        current_user = get_current_user()
+        user_name = current_user['name']
+
+        if not year or not month:
+            return jsonify({'error': 'year and month required'}), 400
+
+        events = _build_calendar_events(year, month, user_name)
         return jsonify({
             'events': events,
             'count': len(events)
         }), 200
-    
+
     # ===== GET: Получить события на конкретную дату =====
     @app.route('/api/calendar/events/day', methods=['GET'])
+    @login_required
     def get_calendar_events_day():
         date_str = request.args.get('date', '')
-        user_name = request.args.get('user_name', '')
-        
+        current_user = get_current_user()
+        user_name = current_user['name']
+
         if not date_str:
             return jsonify({'error': 'date required'}), 400
-        
-        if not user_name:
-            return jsonify({'error': 'user_name required'}), 400
-        
+
         try:
             target_date = datetime.fromisoformat(date_str)
-        except:
+        except Exception:
             return jsonify({'error': 'Invalid date format'}), 400
-        
-        # Получаем все события за месяц, а затем фильтруем по дню
-        year = target_date.year
-        month = target_date.month
-        
-        # Используем существующий эндпоинт для получения всех событий
-        with app.test_request_context(f'/api/calendar/events?year={year}&month={month}&user_name={user_name}'):
-            response = get_calendar_events()
-            data = response.get_json()
-            
-            if not data:
-                return jsonify({'events': [], 'count': 0}), 200
-            
-            # Фильтруем события по дате
-            date_str = target_date.strftime('%Y-%m-%d')
-            filtered_events = []
-            for event in data.get('events', []):
-                event_date = event.get('date', '')[:10]
-                if event_date == date_str:
-                    filtered_events.append(event)
-            
-            return jsonify({
-                'events': filtered_events,
-                'count': len(filtered_events),
-                'date': date_str
-            }), 200
+
+        events = _build_calendar_events(target_date.year, target_date.month, user_name)
+        day_prefix = target_date.strftime('%Y-%m-%d')
+        filtered_events = [
+            event for event in events
+            if event.get('date', '')[:10] == day_prefix
+        ]
+
+        return jsonify({
+            'events': filtered_events,
+            'count': len(filtered_events),
+            'date': day_prefix
+        }), 200
     
     # ===== POST: Создать дежурство (только админ) =====
     @app.route('/api/calendar/duties', methods=['POST'])
+    @admin_required
     def create_duty():
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         user_id = data.get('user_id')
         date_start = data.get('date_start')
         date_end = data.get('date_end')
-        author = data.get('author', '')
         
         if not user_id or not date_start or not date_end:
             return jsonify({'success': False, 'message': 'Не все поля заполнены'}), 400
         
-        # Проверяем права (только админ)
-        users = load_json('users.json')
-        is_admin = False
-        for u in users:
-            if u.get('name') == author and u.get('role') == 'admin':
-                is_admin = True
-                break
-        
-        if not is_admin:
-            return jsonify({'success': False, 'message': 'Только администратор может создавать дежурства'}), 403
-        
         try:
-            # Парсим и нормализуем к началу дня
             date_start_parsed = datetime.fromisoformat(date_start.replace('T', ' '))
             date_start_parsed = date_start_parsed.replace(hour=0, minute=0, second=0, microsecond=0)
             
             date_end_parsed = datetime.fromisoformat(date_end.replace('T', ' '))
             date_end_parsed = date_end_parsed.replace(hour=0, minute=0, second=0, microsecond=0)
-        except:
+        except Exception:
             return jsonify({'success': False, 'message': 'Неверный формат даты'}), 400
         
         with get_db() as db:
@@ -442,21 +347,8 @@ def register_calendar_routes(app):
     
     # ===== DELETE: Удалить дежурство (только админ) =====
     @app.route('/api/calendar/duties/<int:duty_id>', methods=['DELETE'])
+    @admin_required
     def delete_duty(duty_id):
-        data = request.get_json()
-        author = data.get('author', '')
-        
-        # Проверяем права (только админ)
-        users = load_json('users.json')
-        is_admin = False
-        for u in users:
-            if u.get('name') == author and u.get('role') == 'admin':
-                is_admin = True
-                break
-        
-        if not is_admin:
-            return jsonify({'success': False, 'message': 'Только администратор может удалять дежурства'}), 403
-        
         with get_db() as db:
             duty = db.query(Duty).filter(Duty.id == duty_id).first()
             if not duty:
@@ -469,26 +361,15 @@ def register_calendar_routes(app):
     
     # ===== POST: Создать отпуск (только админ) =====
     @app.route('/api/calendar/vacations', methods=['POST'])
+    @admin_required
     def create_vacation():
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         user_id = data.get('user_id')
         date_start = data.get('date_start')
         date_end = data.get('date_end')
-        author = data.get('author', '')
         
         if not user_id or not date_start or not date_end:
             return jsonify({'success': False, 'message': 'Не все поля заполнены'}), 400
-        
-        # Проверяем права (только админ)
-        users = load_json('users.json')
-        is_admin = False
-        for u in users:
-            if u.get('name') == author and u.get('role') == 'admin':
-                is_admin = True
-                break
-        
-        if not is_admin:
-            return jsonify({'success': False, 'message': 'Только администратор может создавать отпуска'}), 403
         
         try:
             date_start_parsed = datetime.fromisoformat(date_start.replace('T', ' '))
@@ -496,7 +377,7 @@ def register_calendar_routes(app):
             
             date_end_parsed = datetime.fromisoformat(date_end.replace('T', ' '))
             date_end_parsed = date_end_parsed.replace(hour=0, minute=0, second=0, microsecond=0)
-        except:
+        except Exception:
             return jsonify({'success': False, 'message': 'Неверный формат даты'}), 400
         
         with get_db() as db:
@@ -517,21 +398,8 @@ def register_calendar_routes(app):
     
     # ===== DELETE: Удалить отпуск (только админ) =====
     @app.route('/api/calendar/vacations/<int:vacation_id>', methods=['DELETE'])
+    @admin_required
     def delete_vacation(vacation_id):
-        data = request.get_json()
-        author = data.get('author', '')
-        
-        # Проверяем права (только админ)
-        users = load_json('users.json')
-        is_admin = False
-        for u in users:
-            if u.get('name') == author and u.get('role') == 'admin':
-                is_admin = True
-                break
-        
-        if not is_admin:
-            return jsonify({'success': False, 'message': 'Только администратор может удалять отпуска'}), 403
-        
         with get_db() as db:
             vacation = db.query(Vacation).filter(Vacation.id == vacation_id).first()
             if not vacation:
@@ -587,11 +455,13 @@ def register_calendar_routes(app):
     
     # ===== НОВОСТИ: POST создать новость =====
     @app.route('/api/calendar/news', methods=['POST'])
+    @login_required
     def create_news():
-        data = request.get_json()
-        title = data.get('title', '').strip()
-        content = data.get('content', '').strip()
-        author = data.get('author', '')
+        current_user = get_current_user()
+        data = request.get_json(silent=True) or {}
+        title = str(data.get('title') or '').strip()
+        content = str(data.get('content') or '').strip()
+        author = current_user['name']
         event_date = data.get('event_date')
         show_from = data.get('show_from')
         show_to = data.get('show_to')
@@ -632,49 +502,40 @@ def register_calendar_routes(app):
             db.add(new_news)
             db.commit()
             db.refresh(new_news)
+            news_id = new_news.id
+            news_dict = new_news.to_dict()
 
-            # Отправляем SSE событие о создании новости
-            sse_publisher.publish('news_created', {
-                'news_id': new_news.id,
-                'news': new_news.to_dict()
-            })
+        # Отправляем SSE событие и уведомления ПОСЛЕ закрытия сессии БД
+        sse_publisher.publish('news_created', {
+            'news_id': news_id,
+            'news': news_dict
+        })
 
-            # Отправляем уведомления о создании новости
-            try:
-                from services.notification_service import NotificationService
-                NotificationService.send_news_notification(
-                    news_id=new_news.id,
-                    title=title,
-                    content=content,
-                    author=author,
-                    event_date=event_date_parsed,
-                    show_from=show_from_parsed,
-                    show_to=show_to_parsed
-                )
-            except Exception as e:
-                print(f"[News] ❌ Ошибка отправки уведомлений: {e}")
-            
-            return jsonify({
-                'success': True,
-                'news': new_news.to_dict()
-            }), 201
+        try:
+            from services.notification_service import NotificationService
+            NotificationService.send_news_notification(
+                news_id=news_id,
+                title=title,
+                content=content,
+                author=author,
+                event_date=event_date_parsed,
+                show_from=show_from_parsed,
+                show_to=show_to_parsed
+            )
+        except Exception as e:
+            print(f"[News] Ошибка отправки уведомлений: {e}")
+
+        return jsonify({
+            'success': True,
+            'news': news_dict
+        }), 201
     
     # ===== НОВОСТИ: PUT скрыть/показать новость (только админ) =====
     @app.route('/api/calendar/news/<int:news_id>/hide', methods=['PUT'])
+    @admin_required
     def hide_news(news_id):
-        data = request.get_json()
-        author = data.get('author', '')
-        is_hidden = data.get('is_hidden', False)
-        
-        users = load_json('users.json')
-        is_admin = False
-        for u in users:
-            if u.get('name') == author and u.get('role') == 'admin':
-                is_admin = True
-                break
-        
-        if not is_admin:
-            return jsonify({'success': False, 'message': 'Только администратор может скрывать новости'}), 403
+        data = request.get_json(silent=True) or {}
+        is_hidden = bool(data.get('is_hidden', False))
         
         with get_db() as db:
             news = db.query(News).filter(News.id == news_id).first()
@@ -685,6 +546,11 @@ def register_calendar_routes(app):
             news.updated_at = datetime.utcnow()
             db.commit()
             db.refresh(news)
+            sse_publisher.publish('news_hidden', {
+                'news_id': news.id,
+                'is_hidden': news.is_hidden,
+                'news': news.to_dict()
+            })
             
             return jsonify({
                 'success': True,
@@ -693,28 +559,23 @@ def register_calendar_routes(app):
     
     # ===== НОВОСТИ: DELETE удалить новость (только автор или админ) =====
     @app.route('/api/calendar/news/<int:news_id>', methods=['DELETE'])
+    @login_required
     def delete_news(news_id):
-        data = request.get_json()
-        author = data.get('author', '')
+        current_user = get_current_user()
         
         with get_db() as db:
             news = db.query(News).filter(News.id == news_id).first()
             if not news:
                 return jsonify({'success': False, 'message': 'Новость не найдена'}), 404
             
-            # Проверяем права: автор или админ
-            users = load_json('users.json')
-            is_admin = False
-            for u in users:
-                if u.get('name') == author and u.get('role') == 'admin':
-                    is_admin = True
-                    break
-            
-            if news.author != author and not is_admin:
+            if news.author != current_user['name'] and not is_current_user_admin():
                 return jsonify({'success': False, 'message': 'Нет прав на удаление'}), 403
             
             db.delete(news)
             db.commit()
+            sse_publisher.publish('news_deleted', {
+                'news_id': news_id
+            })
             
             return jsonify({
                 'success': True,

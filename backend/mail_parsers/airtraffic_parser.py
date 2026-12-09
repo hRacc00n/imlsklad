@@ -4,6 +4,7 @@ import re
 import email
 import base64
 import uuid
+from utils.security import ALLOWED_DOCUMENT_EXTENSIONS, get_safe_extension
 from bs4 import BeautifulSoup
 import PyPDF2
 import io
@@ -128,37 +129,43 @@ class AirTrafficParser(BaseMailParser):
         """Сохранить изображение на диск"""
         try:
             os.makedirs(self.upload_dir, exist_ok=True)
-            
-            filename = f"task_{task_tracking}_{uuid.uuid4().hex[:8]}.jpg"
+
+            clean_tracking = re.sub(r'[^A-Za-z0-9_-]', '', str(task_tracking or 'img'))
+            filename = f"task_{clean_tracking}_{uuid.uuid4().hex[:8]}.jpg"
             filepath = os.path.join(self.upload_dir, filename)
-            
+
             with open(filepath, 'wb') as f:
                 f.write(image_bytes)
-            
+
             return f"/uploads/airtraffic/{filename}"
-            
+
         except Exception as e:
             print(f"[ERROR] Saving image: {e}")
             return None
-    
+
     def _save_file(self, file_data, filename, task_tracking):
-        """Сохранить приложенный файл на диск"""
+        """Сохранить приложенный файл на диск с проверкой расширения"""
         try:
+            ext = get_safe_extension(filename, ALLOWED_DOCUMENT_EXTENSIONS)
+            if not ext:
+                print(f"[SECURITY] Пропущено вложение с недопустимым расширением: {filename}")
+                return None
+
             os.makedirs(self.upload_dir, exist_ok=True)
-            
-            # Генерируем уникальное имя
+
+            clean_tracking = re.sub(r'[^A-Za-z0-9_-]', '', str(task_tracking or 'file'))
             unique_id = uuid.uuid4().hex[:8]
-            safe_filename = f"task_{task_tracking}_{unique_id}_{filename}"
+            safe_filename = f"task_{clean_tracking}_{unique_id}.{ext}"
             filepath = os.path.join(self.upload_dir, safe_filename)
-            
+
             with open(filepath, 'wb') as f:
                 f.write(file_data)
-            
+
             return {
                 'name': filename,
                 'path': f"/uploads/airtraffic/{safe_filename}"
             }
-            
+
         except Exception as e:
             print(f"[ERROR] Saving file: {e}")
             return None

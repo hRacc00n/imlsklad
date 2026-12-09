@@ -515,3 +515,32 @@ class Complaint(Base):
             'created_at': (self.created_at + local_tz).strftime('%Y-%m-%d %H:%M') if self.created_at else '',
             'updated_at': (self.updated_at + local_tz).strftime('%Y-%m-%d %H:%M') if self.updated_at else '',
         }
+
+class SharedLink(Base):
+    """Короткие публичные ссылки на файлы (со скрытием реального пути)"""
+    __tablename__ = 'shared_links'
+
+    id = Column(Integer, primary_key=True, index=True)
+    token = Column(String(32), unique=True, index=True, nullable=False)
+    file_path = Column(String(500), nullable=False)
+    original_name = Column(String(255), nullable=False)
+    task_id = Column(Integer, nullable=True)
+    created_by = Column(String(100), nullable=True)
+    is_active = Column(Boolean, default=True)
+    views_count = Column(Integer, default=0)
+    expires_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        local_tz = timedelta(hours=3)
+        return {
+            'id': self.id,
+            'token': self.token,
+            'original_name': self.original_name,
+            'task_id': self.task_id,
+            'created_by': self.created_by,
+            'is_active': self.is_active,
+            'views_count': self.views_count,
+            'expires_at': (self.expires_at + local_tz).strftime('%Y-%m-%d %H:%M') if self.expires_at else None,
+            'created_at': (self.created_at + local_tz).strftime('%Y-%m-%d %H:%M') if self.created_at else '',
+        }

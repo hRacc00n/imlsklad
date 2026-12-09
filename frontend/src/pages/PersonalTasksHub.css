@@ -44,11 +44,11 @@
 
 .personal-tasks-filter input[type="checkbox"] {
   cursor: pointer;
-  accent-color: #667eea;
+  accent-color: #2563eb;
 }
 
 .personal-tasks-btn-create {
-  background: #667eea;
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 8px;
@@ -61,9 +61,9 @@
 }
 
 .personal-tasks-btn-create:hover {
-  background: #5a6fd6;
+  background: #1d4ed8;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
 }
 
 .personal-tasks-btn-back {

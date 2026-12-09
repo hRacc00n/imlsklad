@@ -73,8 +73,8 @@
 .complaint-form-group select:focus,
 .complaint-form-group textarea:focus {
   outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .complaint-form-group textarea {
@@ -95,7 +95,7 @@
 .complaint-submit {
   width: 100%;
   padding: 14px 24px;
-  background: #667eea;
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 10px;
@@ -106,7 +106,7 @@
 }
 
 .complaint-submit:hover:not(:disabled) {
-  background: #5a6fd6;
+  background: #1d4ed8;
 }
 
 .complaint-submit:disabled {
@@ -146,7 +146,7 @@
 
 .complaint-btn-new {
   padding: 12px 32px;
-  background: #667eea;
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 10px;
@@ -157,7 +157,7 @@
 }
 
 .complaint-btn-new:hover {
-  background: #5a6fd6;
+  background: #1d4ed8;
 }
 
 /* === Адаптив === */

@@ -86,8 +86,8 @@
 .personal-task-form-field input[type="text"]:focus,
 .personal-task-form-field textarea:focus {
   outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .personal-task-form-field textarea {
@@ -144,12 +144,12 @@
 
 .personal-task-items-input input:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: #2563eb;
 }
 
 .personal-task-items-input button {
   padding: 8px 16px;
-  background: #667eea;
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 6px;
@@ -159,7 +159,7 @@
 }
 
 .personal-task-items-input button:hover {
-  background: #5a6fd6;
+  background: #1d4ed8;
 }
 
 .personal-task-items-input button:disabled {
@@ -222,7 +222,7 @@
 .personal-task-form-submit {
   flex: 1;
   padding: 10px 24px;
-  background: #667eea;
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 8px;
@@ -233,7 +233,7 @@
 }
 
 .personal-task-form-submit:hover {
-  background: #5a6fd6;
+  background: #1d4ed8;
 }
 
 .personal-task-form-submit:disabled {
@@ -272,8 +272,8 @@
 
 .personal-task-help-btn:hover {
   background: #eef2ff;
-  border-color: #667eea;
-  color: #667eea;
+  border-color: #2563eb;
+  color: #2563eb;
 }
 
 .personal-task-help-box {
@@ -281,7 +281,7 @@
   padding: 12px 16px;
   border-radius: 8px;
   margin: 6px 0 10px 0;
-  border-left: 3px solid #667eea;
+  border-left: 3px solid #2563eb;
 }
 
 .personal-task-help-box p {

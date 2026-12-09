@@ -1,217 +1,116 @@
 .header {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  padding: 0 20px;
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 30;
+  background: var(--bg-header, rgba(255, 255, 255, 0.92));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .header-container {
-  max-width: 1280px;
+  max-width: 1360px;
   margin: 0 auto;
+  height: var(--header-height);
+  padding: 0 24px;
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
-  height: 64px;
+  gap: 16px;
 }
 
-.logo {
+.header-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  min-width: 0;
+}
+
+.header-mobile-brand {
+  display: none;
+  align-items: center;
+  gap: 8px;
   text-decoration: none;
-  color: #0f172a;
-  font-weight: 700;
-  font-size: 20px;
-  transition: opacity 0.2s;
-  flex-shrink: 0;
 }
 
-.logo:hover {
-  opacity: 0.8;
+.header-mobile-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--bg-dark);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.logo-icon {
-  font-size: 28px;
+.header-mobile-name {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
 }
 
-.logo-text {
-  letter-spacing: -0.5px;
+.header-route-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.header-route-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-route-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .header-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
-/* Профиль пользователя — овальная кнопка */
-.user-profile {
-  display: flex;
+.sse-indicator {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 18px 6px 20px;
-  border-radius: 40px;
-  cursor: pointer;
-  border: 1.5px solid #e2e8f0;
-  background: #ffffff;
-  transition: all 0.2s;
-}
-
-.user-profile:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.user-name-header {
-  font-size: 14px;
-  font-weight: 500;
-  color: #1e293b;
-  white-space: nowrap;
-}
-
-.role-badge {
-  display: inline-block;
-  padding: 3px 14px;
-  border-radius: 20px;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
-}
-
-.role-badge.admin {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-.role-badge.manager {
-  background: #dbeafe;
-  color: #1d4ed8;
-}
-
-.role-badge.logist {
-  background: #fef3c7;
-  color: #d97706;
-}
-
-/* Мобильная версия */
-@media (max-width: 768px) {
-  .header {
-    padding: 0 16px;
-  }
-
-  .header-container {
-    height: 56px;
-  }
-
-  .logo {
-    font-size: 18px;
-    gap: 8px;
-  }
-
-  .logo-icon {
-    font-size: 24px;
-  }
-
-  .user-name-header {
-    font-size: 13px;
-  }
-
-  .role-badge {
-    font-size: 11px;
-    padding: 2px 10px;
-  }
-
-  .user-profile {
-    padding: 4px 14px 4px 16px;
-    gap: 8px;
-  }
-}
-
-@media (max-width: 480px) {
-  .header {
-    padding: 0 12px;
-  }
-
-  .header-container {
-    height: 52px;
-  }
-
-  .logo {
-    font-size: 16px;
-    gap: 6px;
-  }
-
-  .logo-icon {
-    font-size: 20px;
-  }
-
-  .logo-text {
-    font-size: 16px;
-  }
-
-  .user-name-header {
-    font-size: 12px;
-  }
-
-  .role-badge {
-    font-size: 10px;
-    padding: 2px 8px;
-  }
-
-  .user-profile {
-    padding: 3px 10px 3px 12px;
-    gap: 6px;
-  }
-}
-
-@media (max-width: 380px) {
-  .user-name-header {
-    display: none;
-  }
-
-  .role-badge {
-    font-size: 9px;
-    padding: 2px 6px;
-  }
-
-  .user-profile {
-    padding: 3px 8px;
-  }
-}/* SSE Индикатор */
-.sse-indicator {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px 4px 8px;
-  border-radius: 20px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  font-size: 12px;
-  white-space: nowrap;
+  color: var(--text-secondary);
 }
 
 .sse-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  display: inline-block;
-  transition: background 0.3s;
+  flex-shrink: 0;
 }
 
 .sse-dot.sse-online {
-  background: #22c55e;
-  box-shadow: 0 0 8px rgba(34, 197, 94, 0.4);
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
 }
 
 .sse-dot.sse-connecting {
-  background: #eab308;
-  animation: pulse 1s infinite;
+  background: #f59e0b;
 }
 
 .sse-dot.sse-error {
@@ -222,129 +121,97 @@
   background: #94a3b8;
 }
 
-.sse-label {
-  color: #64748b;
-  font-weight: 500;
-  font-size: 11px;
-}
-
-.sse-clients {
-  color: #94a3b8;
-  font-size: 11px;
-  margin-left: 4px;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
-}
-
-/* Мобильные версии */
-@media (max-width: 768px) {
-  .sse-indicator {
-    padding: 2px 8px 2px 6px;
-    gap: 4px;
-  }
-  
-  .sse-label {
-    display: none;
-  }
-  
-  .sse-clients {
-    display: none;
-  }
-}
-
-@media (max-width: 480px) {
-  .sse-indicator {
-    padding: 2px 6px;
-  }
-  
-  .sse-dot {
-    width: 6px;
-    height: 6px;
-  }
-}
-
-/* SSE Индикатор */
-.sse-indicator {
-  display: flex;
+.header-theme-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 12px 4px 8px;
-  border-radius: 20px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  font-size: 12px;
-  white-space: nowrap;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.sse-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
-  transition: background 0.3s;
+.header-theme-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
 }
 
-.sse-dot.sse-online {
-  background: #22c55e;
-  box-shadow: 0 0 8px rgba(34, 197, 94, 0.4);
+.header-user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.sse-dot.sse-connecting {
-  background: #eab308;
-  animation: pulse 1s infinite;
+.header-user-chip:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
 }
 
-.sse-dot.sse-error {
-  background: #ef4444;
+.header-user-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
-.sse-dot.sse-offline {
-  background: #94a3b8;
-}
-
-.sse-label {
-  color: #64748b;
-  font-weight: 500;
+.header-user-role {
   font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
-.sse-clients {
-  color: #94a3b8;
-  font-size: 11px;
-  margin-left: 4px;
+.header-menu-btn {
+  display: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  align-items: center;
+  justify-content: center;
 }
 
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
-}
-
-/* Мобильные версии */
-@media (max-width: 768px) {
-  .sse-indicator {
-    padding: 2px 8px 2px 6px;
-    gap: 4px;
+@media (max-width: 1023px) {
+  .header-container {
+    height: var(--header-height-mobile);
+    padding: 0 14px;
   }
-  
+
+  .header-mobile-brand {
+    display: inline-flex;
+  }
+
+  .header-route-meta {
+    display: none;
+  }
+
+  .header-user-chip {
+    display: none;
+  }
+
   .sse-label {
     display: none;
   }
-  
-  .sse-clients {
-    display: none;
-  }
-}
 
-@media (max-width: 480px) {
   .sse-indicator {
-    padding: 2px 6px;
+    padding: 6px;
   }
-  
-  .sse-dot {
-    width: 6px;
-    height: 6px;
+
+  .header-menu-btn {
+    display: inline-flex;
   }
 }

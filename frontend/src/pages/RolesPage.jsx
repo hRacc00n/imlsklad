@@ -23,10 +23,6 @@ function RolesPage() {
     }
   };
 
-  useEffect(() => {
-    loadRoles();
-  }, []);
-
   const handleDelete = async (roleId, roleName, roleKey) => {
     if (roleKey === 'admin') {
       alert('Нельзя удалить роль Администратора');
@@ -58,7 +54,7 @@ function RolesPage() {
       }
       setShowModal(false);
       setEditingRole(null);
-      setFormData({ name: '', role_key: '', description: '' });
+      setFormData({ name: '', role_key: '', hub_access: [] });
       loadRoles();
     } catch (err) {
       setError(err.response?.data?.message || 'Ошибка при сохранении');

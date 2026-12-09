@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import { Package, ArrowRight } from 'lucide-react';
 import './Login.css';
 
 function Login({ onLogin }) {
@@ -15,14 +16,21 @@ function Login({ onLogin }) {
 
     try {
       const response = await axios.post('/api/login', { login, password });
-      
+
       if (response.data.success) {
         onLogin(response.data.user);
       } else {
-        setError('Неверный логин или пароль');
+        setError(response.data.message || 'Неверный логин или пароль');
       }
     } catch (err) {
-      setError('Ошибка соединения с сервером');
+      const serverMsg = err?.response?.data?.message || err?.response?.data?.error;
+      if (err?.response?.status === 401) {
+        setError(serverMsg || 'Неверный логин или пароль');
+      } else if (err?.response?.status === 429) {
+        setError(serverMsg || 'Слишком много попыток входа. Попробуйте позже');
+      } else {
+        setError(serverMsg || 'Ошибка соединения с сервером');
+      }
     } finally {
       setLoading(false);
     }
@@ -31,31 +39,37 @@ function Login({ onLogin }) {
   return (
     <div className="login-container">
       <div className="login-box">
-        <div className="logo">
-          <span className="logo-icon">📦</span>
-          <span className="logo-title">IMLSKLAD</span>
-          <span className="logo-subtitle">Логисты? Склад? Менеджеры? </span>
+        <div className="login-brand">
+          <div className="login-brand-mark">
+            <Package size={24} strokeWidth={2.2} />
+          </div>
+          <h1 className="logo-title">IMLSKLAD</h1>
+          <p className="logo-subtitle">Корпоративный логистический центр</p>
         </div>
-        
-        <form onSubmit={handleSubmit}>
+
+        <form onSubmit={handleSubmit} className="login-form">
           <div className="form-group">
-            <label>Логин</label>
+            <label htmlFor="login-input">Логин</label>
             <input
+              id="login-input"
               type="text"
               value={login}
               onChange={(e) => setLogin(e.target.value)}
               required
+              autoComplete="username"
               placeholder="Введите логин"
             />
           </div>
 
           <div className="form-group">
-            <label>Пароль</label>
+            <label htmlFor="password-input">Пароль</label>
             <input
+              id="password-input"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              autoComplete="current-password"
               placeholder="Введите пароль"
             />
           </div>
@@ -63,7 +77,8 @@ function Login({ onLogin }) {
           {error && <div className="error-message">{error}</div>}
 
           <button type="submit" className="login-btn" disabled={loading}>
-            {loading ? 'Вход...' : 'Войти в систему'}
+            <span>{loading ? 'Выполняется вход...' : 'Войти в систему'}</span>
+            {!loading && <ArrowRight size={17} />}
           </button>
         </form>
       </div>

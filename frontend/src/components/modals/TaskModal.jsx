@@ -8,6 +8,8 @@ import ImageGallery from '../common/ImageGallery';
 import PhotoUploader from '../common/PhotoUploader';
 import { getAvailableActions } from '../../utils/taskActions';
 import CommentList from '../comments/CommentList';
+import TaskHistoryTimeline from './TaskHistoryTimeline';
+import { getTaskSlaInfo } from '../../utils/taskSla';
 import './TaskModal.css';
 import FileList from '../common/FileList';
 import ItemsTable from '../common/ItemsTable';
@@ -30,6 +32,18 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
   const [showErrorForm, setShowErrorForm] = useState(false);
   const [newError, setNewError] = useState({ error_type_id: '', description: '' });
   const [isSubmittingError, setIsSubmittingError] = useState(false);
+  const [sharedLinkInfo, setSharedLinkInfo] = useState(null);
+  const [imageLinkCopied, setImageLinkCopied] = useState(false);
+
+  useEffect(() => {
+    setSharedLinkInfo(null);
+    setImageLinkCopied(false);
+    setIsEditing(false);
+    setEditValues({});
+    setEditPhotos([]);
+    setShowErrorForm(false);
+    setGalleryOpen(false);
+  }, [isOpen, task?.id]);
 
   useEffect(() => {
     const handleEsc = (e) => {
@@ -82,8 +96,12 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
     if (e.target === e.currentTarget) closeModal();
   };
 
+  const galleryPhotos = task?.photos && task.photos.length > 0
+    ? task.photos
+    : (task?.image ? [task.image] : []);
+
   const handlePhotoClick = (index) => {
-    if (!task?.photos || task.photos.length === 0) return;
+    if (galleryPhotos.length === 0) return;
     setGalleryIndex(index);
     setGalleryOpen(true);
   };
@@ -102,7 +120,10 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
   };
 
   const statusInfo = getStatusInfo();
+  const slaInfo = getTaskSlaInfo(task);
   const availableActions = getAvailableActions(user, task);
+  const isNewsItem = taskType === 'news' || task?.type === 'news';
+  const historyRefreshKey = `${task?.id || ''}-${task?.status || ''}-${task?.assigned_to || ''}-${task?.photos?.length || 0}`;
 
   const getTitle = () => {
     // Проверяем, является ли это новостью
@@ -291,14 +312,11 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
     if (!task) return;
     setIsLoading(true);
     try {
-      // 1. Определяем, какие фото новые (base64) и какие старые (ссылки)
-      const oldPhotos = task.photos || [];
-      
-      // 2. Разделяем: если строка начинается с 'data:image' — это новое фото (base64)
+      // 1. Разделяем: если строка начинается с 'data:image' — это новое фото (base64)
       const newBase64Photos = editPhotos.filter(p => p.startsWith('data:image'));
       const existingPhotoUrls = editPhotos.filter(p => !p.startsWith('data:image'));
-      
-      // 3. Загружаем только новые фото
+
+      // 2. Загружаем только новые фото
       let uploadedPhotoUrls = [];
       if (newBase64Photos.length > 0 && actions.onUploadPhotos) {
         try {
@@ -308,9 +326,9 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
           uploadedPhotoUrls = [];
         }
       }
-      
-      // 4. Объединяем старые и новые фото
-      const allPhotos = [...oldPhotos, ...uploadedPhotoUrls];
+
+      // 3. Объединяем оставшиеся старые и новые фото
+      const allPhotos = [...existingPhotoUrls, ...uploadedPhotoUrls];
       
       // 5. Обновляем задачу
       const result = await actions.onEdit(task.id, editValues, allPhotos);
@@ -332,6 +350,49 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
   };
 
   if (!isOpen || !task) return null;
+
+  // Создать и скопировать короткую публичную ссылку (ЭйрТрафик)
+  const handleShareAirTrafficFile = async (filePath, originalName) => {
+    try {
+      const response = await fetch('/api/shared-links', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          file_path: filePath,
+          original_name: originalName,
+          task_id: task?.id,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        alert(data.message || 'Не удалось создать ссылку');
+        return false;
+      }
+
+      const fullUrl = `${window.location.origin}${data.url}`;
+      setSharedLinkInfo({ url: fullUrl, name: originalName || 'Файл' });
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(fullUrl).catch(() => {});
+      }
+      return true;
+    } catch (err) {
+      console.error('Ошибка создания ссылки:', err);
+      alert('Ошибка создания короткой ссылки');
+      return false;
+    }
+  };
+
+  const handleNativeShare = async (url, title) => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, url });
+      } catch {
+        // Пользователь отменил отправку
+      }
+    }
+  };
 
   const renderTypeSpecificFields = () => {
     // Проверяем, является ли это новостью
@@ -542,12 +603,30 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
             <div className="modal-field">
               <label>Изображение</label>
               <div className="modal-airtraffic-image">
-                <img 
-                  src={task.image} 
-                  alt="AWB" 
+                <img
+                  src={task.image}
+                  alt="AWB"
                   className="modal-airtraffic-img"
                   onClick={() => handlePhotoClick(0)}
                 />
+              </div>
+              <div style={{ marginTop: '8px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="file-action-btn view"
+                  onClick={async () => {
+                    const ok = await handleShareAirTrafficFile(
+                      task.image,
+                      `AWB_${task?.awb_number || task?.id || 'image'}.jpg`
+                    );
+                    if (ok) {
+                      setImageLinkCopied(true);
+                      setTimeout(() => setImageLinkCopied(false), 2500);
+                    }
+                  }}
+                >
+                  {imageLinkCopied ? '✅ Ссылка скопирована' : '🔗 Короткая ссылка на фото'}
+                </button>
               </div>
             </div>
           )}
@@ -560,7 +639,49 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
                   const url = file.path.startsWith('/') ? file.path : `/${file.path}`;
                   window.open(url, '_blank');
                 }}
+                onShare={(file) => handleShareAirTrafficFile(file.path, file.name)}
               />
+            </div>
+          )}
+          {sharedLinkInfo && (
+            <div
+              className="modal-field"
+              style={{
+                background: '#f0f9ff',
+                border: '1px solid #bae6fd',
+                borderRadius: '8px',
+                padding: '10px 12px',
+              }}
+            >
+              <label style={{ color: '#0369a1', marginBottom: '4px' }}>
+                🔗 Публичная ссылка ({sharedLinkInfo.name})
+              </label>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <input
+                  type="text"
+                  readOnly
+                  value={sharedLinkInfo.url}
+                  onFocus={(e) => e.target.select()}
+                  style={{
+                    flex: 1,
+                    minWidth: '180px',
+                    padding: '6px 8px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    fontSize: '13px',
+                    background: '#fff',
+                  }}
+                />
+                {typeof navigator.share === 'function' && (
+                  <button
+                    type="button"
+                    className="file-action-btn download"
+                    onClick={() => handleNativeShare(sharedLinkInfo.url, sharedLinkInfo.name)}
+                  >
+                    📤 Отправить
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </>
@@ -678,7 +799,12 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
     <div className="task-modal-overlay" onClick={handleOverlayClick}>
       <div className="task-modal-content" ref={modalRef}>
         <div className={`modal-status-bar ${statusInfo.class}`}>
-          {statusInfo.label}
+          <span>{statusInfo.label}</span>
+          {slaInfo && (
+            <span className={`modal-sla-badge sla-${slaInfo.level}`} title={slaInfo.title}>
+              ⏰ {slaInfo.label}
+            </span>
+          )}
         </div>
 
         <div className="modal-header">
@@ -696,9 +822,15 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
 
           {renderTypeSpecificFields()}
 
-          <div className="modal-comments">
-            <CommentList taskId={task.id} currentUser={user} />
-          </div>
+          {!isNewsItem && (
+            <TaskHistoryTimeline taskId={task.id} refreshKey={historyRefreshKey} />
+          )}
+
+          {!isNewsItem && (
+            <div className="modal-comments">
+              <CommentList taskId={task.id} currentUser={user} />
+            </div>
+          )}
         </div>
 
         <div className="modal-footer">
@@ -739,8 +871,8 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
                 <span className="status-completed-modal">✅ Задача завершена</span>
               )}
 
-              {/* Кнопка редактирования */}
-              {user?.role === 'admin' || user?.name === task?.author ? (
+              {/* Кнопка редактирования (доступна только для поступлений) */}
+              {taskType === 'arrival' && actions?.onEdit && (user?.role === 'admin' || user?.name === task?.author) ? (
                 <ActionButton variant="outline" size="large" onClick={enableEditing}>
                   ✏️ Редактировать
                 </ActionButton>
@@ -755,7 +887,7 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
       </div>
 
       <ImageGallery
-        photos={task.photos || []}
+        photos={galleryPhotos}
         isOpen={galleryOpen}
         onClose={() => setGalleryOpen(false)}
         initialIndex={galleryIndex}

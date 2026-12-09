@@ -5,7 +5,7 @@
 
 /* ===== КНОПКА В ШАПКЕ (для мобильных устройств) ===== */
 .regions-hub-header-btn {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 8px;
@@ -19,7 +19,7 @@
 
 .regions-hub-header-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.35);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
 }
 
 /* ===== ПЛАВАЮЩАЯ КНОПКА (для десктопа) ===== */
@@ -31,7 +31,7 @@
 }
 
 .regions-hub-gallery-btn {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: #2563eb;
   color: white;
   border: none;
   border-radius: 50px;
@@ -39,7 +39,7 @@
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
   transition: all 0.3s ease;
   display: flex;
   align-items: center;
@@ -48,7 +48,7 @@
 
 .regions-hub-gallery-btn:hover {
   transform: translateY(-3px);
-  box-shadow: 0 6px 25px rgba(102, 126, 234, 0.6);
+  box-shadow: 0 6px 25px rgba(37, 99, 235, 0.6);
 }
 
 .regions-hub-gallery-btn:active {

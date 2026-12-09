@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from db.database import get_db
 from db.models import Order, PersonalTask, OrderError, ErrorType, Complaint, ComplaintCategory
 from utils.file_loader import load_json
+from utils.security import admin_required
 import io
 
 try:
@@ -19,27 +20,28 @@ def register_statistics_routes(app):
     
     # ===== GET: Основные показатели за период =====
     @app.route('/api/statistics', methods=['GET'])
+    @admin_required
     def get_statistics():
         date_from_str = request.args.get('date_from', '')
         date_to_str = request.args.get('date_to', '')
-        
+
         # Парсим даты
         try:
             if date_from_str:
                 date_from = datetime.fromisoformat(date_from_str.replace('T', ' '))
             else:
                 date_from = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-            
+
             if date_to_str:
                 date_to = datetime.fromisoformat(date_to_str.replace('T', ' '))
             else:
                 date_to = datetime.utcnow()
-        except:
+        except Exception:
             return jsonify({'error': 'Неверный формат даты'}), 400
-        
+
         # Устанавливаем конец дня для date_to
         date_to = date_to.replace(hour=23, minute=59, second=59)
-        
+
         with get_db() as db:
             # ===== 1. Отгрузки выполненные (regions + spb) =====
             shipments_completed = db.query(Order).filter(
@@ -48,15 +50,15 @@ def register_statistics_routes(app):
                 Order.completed_at >= date_from,
                 Order.completed_at <= date_to
             ).count()
-            
+
             # ===== 2. Отгрузки с ошибками =====
-            shipments_with_errors = db.query(OrderError).join(
+            shipments_with_errors = db.query(OrderError.order_id).join(
                 Order, Order.id == OrderError.order_id
             ).filter(
                 Order.type.in_(['regions', 'spb']),
                 OrderError.created_at >= date_from,
                 OrderError.created_at <= date_to
-            ).distinct(OrderError.order_id).count()
+            ).distinct().count()
             
             # ===== 3. Задачи поставлено (все хабы + личные) =====
             orders_created = db.query(Order).filter(
@@ -115,6 +117,7 @@ def register_statistics_routes(app):
     
     # ===== GET: Список ошибок за период =====
     @app.route('/api/statistics/errors', methods=['GET'])
+    @admin_required
     def get_statistics_errors():
         date_from_str = request.args.get('date_from', '')
         date_to_str = request.args.get('date_to', '')
@@ -169,6 +172,7 @@ def register_statistics_routes(app):
     
     # ===== GET: Список жалоб за период =====
     @app.route('/api/statistics/complaints', methods=['GET'])
+    @admin_required
     def get_statistics_complaints():
         date_from_str = request.args.get('date_from', '')
         date_to_str = request.args.get('date_to', '')
@@ -211,6 +215,7 @@ def register_statistics_routes(app):
     
     # ===== GET: Загрузка менеджеров =====
     @app.route('/api/statistics/managers', methods=['GET'])
+    @admin_required
     def get_statistics_managers():
         date_from_str = request.args.get('date_from', '')
         date_to_str = request.args.get('date_to', '')
@@ -272,6 +277,7 @@ def register_statistics_routes(app):
     
     # ===== GET: Экспорт в Excel =====
     @app.route('/api/statistics/export', methods=['GET'])
+    @admin_required
     def export_statistics():
         if not OPENPYXL_AVAILABLE:
             return jsonify({'error': 'openpyxl не установлен'}), 500
@@ -322,13 +328,13 @@ def register_statistics_routes(app):
                 Order.completed_at <= date_to
             ).count()
             
-            shipments_with_errors = db.query(OrderError).join(
+            shipments_with_errors = db.query(OrderError.order_id).join(
                 Order, Order.id == OrderError.order_id
             ).filter(
                 Order.type.in_(['regions', 'spb']),
                 OrderError.created_at >= date_from,
                 OrderError.created_at <= date_to
-            ).distinct(OrderError.order_id).count()
+            ).distinct().count()
             
             orders_created = db.query(Order).filter(
                 Order.created_at >= date_from,

@@ -1,4 +1,5 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Search, X } from 'lucide-react';
 import './SearchBar.css';
 
 function SearchBar({ onSearch, placeholder = 'Поиск...', debounceMs = 300 }) {
@@ -6,7 +7,6 @@ function SearchBar({ onSearch, placeholder = 'Поиск...', debounceMs = 300 }
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef(null);
 
-  // Дебаунс для автоматического поиска при вводе
   useEffect(() => {
     const timer = setTimeout(() => {
       onSearch(query);
@@ -14,10 +14,6 @@ function SearchBar({ onSearch, placeholder = 'Поиск...', debounceMs = 300 }
 
     return () => clearTimeout(timer);
   }, [query, debounceMs, onSearch]);
-
-  const handleSearch = () => {
-    onSearch(query);
-  };
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
@@ -38,7 +34,7 @@ function SearchBar({ onSearch, placeholder = 'Поиск...', debounceMs = 300 }
 
   return (
     <div className={`search-bar ${isFocused ? 'search-bar-focused' : ''}`}>
-      <span className="search-icon">🔍</span>
+      <Search size={15} className="search-icon" aria-hidden="true" />
       <input
         ref={inputRef}
         type="text"
@@ -51,13 +47,16 @@ function SearchBar({ onSearch, placeholder = 'Поиск...', debounceMs = 300 }
         onKeyDown={handleKeyDown}
       />
       {query.length > 0 && (
-        <button className="search-clear" onClick={handleClear} title="Очистить">
-          ✕
+        <button
+          type="button"
+          className="search-clear-btn"
+          onClick={handleClear}
+          title="Очистить"
+          aria-label="Очистить поиск"
+        >
+          <X size={13} />
         </button>
       )}
-      <button className="search-submit" onClick={handleSearch} title="Найти">
-        🔍
-      </button>
     </div>
   );
 }

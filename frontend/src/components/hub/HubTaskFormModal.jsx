@@ -148,7 +148,7 @@ function HubTaskFormModal({
               onUploadStart={onPhotoUploadStart}
               onUploadComplete={onPhotoUploadComplete}
             />
-            {!isPhotosUploading && photos.length === 0 && (
+            {field.required && !isPhotosUploading && photos.length === 0 && (
               <div className="hub-form-hint hub-form-hint-error">
                 ⚠️ Добавьте хотя бы одну фотографию
               </div>
