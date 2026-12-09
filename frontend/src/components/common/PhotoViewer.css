@@ -12,8 +12,8 @@
   border-radius: 10px !important;
   overflow: hidden !important;
   cursor: pointer !important;
-  background: #f1f5f9 !important;
-  border: 1px solid #e2e8f0 !important;
+  background: var(--bg-subtle) !important;
+  border: 1px solid var(--border-color) !important;
   transition: transform 0.2s, box-shadow 0.2s !important;
   position: relative !important;
 }

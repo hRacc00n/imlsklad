@@ -43,20 +43,35 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--bg-surface);
 }
 
 .notifications-dropdown {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: min(360px, 90vw);
+  width: min(360px, calc(100vw - 24px));
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   z-index: 200;
   overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .notifications-dropdown {
+    position: fixed;
+    top: calc(var(--header-height-mobile) + 8px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+  }
+
+  .notifications-list {
+    max-height: min(65vh, 420px);
+  }
 }
 
 .notifications-header {
@@ -173,8 +188,9 @@
   max-width: 360px;
   padding: 14px 16px;
   border-radius: 14px;
-  background: var(--bg-dark);
+  background: #0f172a;
   color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: var(--shadow-lg);
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
@@ -206,4 +222,13 @@
 
 .toast-close:hover {
   color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .toast-notification {
+    left: 12px;
+    right: 12px;
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 12px);
+    max-width: none;
+  }
 }

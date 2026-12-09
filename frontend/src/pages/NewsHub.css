@@ -2,6 +2,7 @@
   max-width: 1280px;
   margin: 0 auto;
   padding: 24px 32px;
+  color: var(--text-primary);
 }
 
 .news-hub-header {
@@ -16,7 +17,7 @@
 .news-hub-header h1 {
   font-size: 24px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary);
 }
 
 .news-hub-actions {
@@ -27,8 +28,8 @@
 
 .news-hub-btn-create {
   padding: 10px 24px;
-  background: #2563eb;
-  color: white;
+  background: var(--primary);
+  color: #ffffff;
   border: none;
   border-radius: 10px;
   font-size: 14px;
@@ -38,14 +39,14 @@
 }
 
 .news-hub-btn-create:hover {
-  background: #1d4ed8;
+  background: var(--primary-hover);
 }
 
 .news-hub-btn-back {
   padding: 10px 24px;
-  background: #f1f5f9;
-  color: #1e293b;
-  border: none;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
@@ -54,20 +55,16 @@
 }
 
 .news-hub-btn-back:hover {
-  background: #e2e8f0;
+  background: var(--bg-muted);
+  color: var(--text-primary);
 }
 
-.news-hub-loading {
-  text-align: center;
-  color: #94a3b8;
-  padding: 60px 20px;
-  font-size: 16px;
-}
-
+.news-hub-loading,
 .news-hub-empty {
   text-align: center;
-  color: #94a3b8;
+  color: var(--text-muted);
   padding: 60px 20px;
+  font-size: 16px;
 }
 
 .news-hub-empty p {
@@ -77,7 +74,7 @@
 
 .news-hub-empty-hint {
   font-size: 14px;
-  color: #cbd5e1;
+  color: var(--text-subtle);
   margin-top: 8px !important;
 }
 
@@ -90,9 +87,10 @@
 
 /* === Карточка новости === */
 .news-card {
-  background: #ffffff;
+  background: var(--bg-surface);
+  color: var(--text-primary);
   border-radius: 16px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   padding: 20px;
   transition: all 0.2s;
   display: flex;
@@ -101,13 +99,14 @@
 }
 
 .news-card:hover {
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-2px);
 }
 
 .news-card-hidden {
-  opacity: 0.6;
-  background: #f8fafc;
+  opacity: 0.65;
+  background: var(--bg-subtle);
 }
 
 .news-card-header {
@@ -122,7 +121,7 @@
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--text-primary);
   flex: 1;
 }
 
@@ -136,8 +135,8 @@
   border-radius: 12px;
   font-size: 12px;
   font-weight: 600;
-  background: #dcfce7;
-  color: #16a34a;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .badge-inactive {
@@ -146,8 +145,8 @@
   border-radius: 12px;
   font-size: 12px;
   font-weight: 600;
-  background: #fef3c7;
-  color: #d97706;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .badge-hidden {
@@ -156,8 +155,8 @@
   border-radius: 12px;
   font-size: 12px;
   font-weight: 600;
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .news-card-meta {
@@ -165,7 +164,7 @@
   flex-wrap: wrap;
   gap: 12px;
   font-size: 13px;
-  color: #64748b;
+  color: var(--text-muted);
   margin-bottom: 12px;
 }
 
@@ -180,7 +179,7 @@
 .news-card-content {
   flex: 1;
   font-size: 14px;
-  color: #1e293b;
+  color: var(--text-secondary);
   line-height: 1.6;
   margin-bottom: 16px;
   overflow: hidden;
@@ -204,20 +203,21 @@
 .news-card-content h2,
 .news-card-content h3 {
   margin: 8px 0 4px 0;
+  color: var(--text-primary);
 }
 
 .news-card-actions {
   display: flex;
   gap: 8px;
   padding-top: 12px;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--border-color);
 }
 
 .news-card-btn-hide {
   padding: 6px 14px;
-  background: #f1f5f9;
-  color: #1e293b;
-  border: none;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
@@ -225,22 +225,22 @@
 }
 
 .news-card-btn-hide:hover {
-  background: #e2e8f0;
+  background: var(--bg-muted);
 }
 
 .news-card-btn-delete {
   padding: 6px 14px;
-  background: #fee2e2;
-  color: #dc2626;
-  border: none;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
   border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: filter 0.2s;
 }
 
 .news-card-btn-delete:hover {
-  background: #fecaca;
+  filter: brightness(0.95);
 }
 
 /* === Модалка === */
@@ -250,7 +250,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(15, 23, 42, 0.62);
   backdrop-filter: blur(4px);
   z-index: 1000;
   display: flex;
@@ -260,7 +260,9 @@
 }
 
 .news-modal-content {
-  background: #ffffff;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 16px;
   max-width: 600px;
   width: 100%;
@@ -268,7 +270,7 @@
   overflow-y: auto;
   padding: 28px 32px;
   position: relative;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-lg);
 }
 
 .news-modal-close {
@@ -279,18 +281,18 @@
   border: none;
   font-size: 24px;
   cursor: pointer;
-  color: #6b7280;
+  color: var(--text-muted);
   transition: color 0.2s;
 }
 
 .news-modal-close:hover {
-  color: #1a2332;
+  color: var(--text-primary);
 }
 
 .news-modal-content h2 {
   margin: 0 0 20px 0;
   font-size: 22px;
-  color: #0f172a;
+  color: var(--text-primary);
 }
 
 .news-form-group {
@@ -301,7 +303,7 @@
   display: block;
   font-size: 14px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--text-secondary);
   margin-bottom: 4px;
 }
 
@@ -309,7 +311,9 @@
 .news-form-group textarea {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
@@ -320,8 +324,8 @@
 .news-form-group input:focus,
 .news-form-group textarea:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 .news-form-group textarea {
@@ -341,56 +345,59 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 1px solid #d1d5db;
-  background: #f8fafc;
-  color: #64748b;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
-  line-height: 22px;
+  line-height: 20px;
   text-align: center;
   padding: 0;
 }
 
 .news-help-btn:hover {
-  background: #eef2ff;
-  border-color: #2563eb;
-  color: #2563eb;
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .news-help-box {
-  background: #f8fafc;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
   padding: 12px 16px;
   border-radius: 8px;
   margin: 6px 0 10px 0;
-  border-left: 3px solid #2563eb;
+  border-left: 3px solid var(--primary);
 }
 
 .news-help-box p {
   margin: 0 0 6px 0;
   font-size: 14px;
   font-weight: 500;
-  color: #1e293b;
+  color: var(--text-primary);
 }
 
 .news-help-box ul {
   margin: 0;
   padding-left: 20px;
   font-size: 13px;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .news-help-box code {
-  background: #e2e8f0;
+  background: var(--bg-muted);
+  color: var(--text-primary);
   padding: 1px 6px;
   border-radius: 4px;
   font-size: 12px;
 }
 
 .news-form-error {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 14px;
@@ -405,9 +412,9 @@
 
 .news-form-cancel {
   padding: 10px 24px;
-  background: #f1f5f9;
-  color: #1e293b;
-  border: none;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-size: 14px;
   font-weight: 500;
@@ -416,14 +423,15 @@
 }
 
 .news-form-cancel:hover {
-  background: #e2e8f0;
+  background: var(--border-color);
+  color: var(--text-primary);
 }
 
 .news-form-submit {
   flex: 1;
   padding: 10px 24px;
-  background: #2563eb;
-  color: white;
+  background: var(--primary);
+  color: #ffffff;
   border: none;
   border-radius: 8px;
   font-size: 14px;
@@ -433,7 +441,7 @@
 }
 
 .news-form-submit:hover {
-  background: #1d4ed8;
+  background: var(--primary-hover);
 }
 
 .news-form-submit:disabled {

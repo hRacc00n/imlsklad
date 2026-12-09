@@ -7,7 +7,9 @@
 .comment-input {
   flex: 1;
   padding: 10px 14px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   border-radius: 10px;
   font-size: 14px;
   font-family: inherit;
@@ -17,13 +19,18 @@
   transition: border-color 0.2s;
 }
 
+.comment-input::placeholder {
+  color: var(--text-muted);
+}
+
 .comment-input:focus {
   outline: none;
-  border-color: #2563eb;
+  border-color: var(--primary);
 }
 
 .comment-input:disabled {
-  background: #f1f5f9;
+  background: var(--bg-muted);
+  color: var(--text-muted);
   cursor: not-allowed;
 }
 
@@ -36,5 +43,6 @@
   .comment-input {
     min-height: 40px;
     font-size: 15px;
+    width: 100%;
   }
 }

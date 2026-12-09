@@ -14,8 +14,8 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-color);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
@@ -23,17 +23,17 @@
 }
 
 .hub-selector-item:hover {
-  background: #f1f5f9;
-  border-color: #94a3b8;
+  background: var(--bg-muted);
+  border-color: var(--border-strong);
 }
 
 .hub-selector-item.selected {
-  background: #eef2ff;
-  border-color: #4f46e5;
+  background: var(--indigo-soft);
+  border-color: var(--indigo);
 }
 
 .hub-selector-item.selected:hover {
-  background: #e0e7ff;
+  filter: brightness(0.96);
 }
 
 .hub-selector-check {
@@ -44,17 +44,17 @@
 .hub-selector-name {
   font-size: 13px;
   font-weight: 500;
-  color: #1e293b;
+  color: var(--text-primary);
 }
 
 .hub-selector-info {
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .hub-selector-loading,
 .hub-selector-empty {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 14px;
   padding: 8px 0;
 }

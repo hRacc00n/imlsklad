@@ -72,12 +72,14 @@
 
 .btn-outline {
   background: transparent;
-  color: #64748b;
-  border: 1.5px solid #e2e8f0;
+  color: var(--text-secondary);
+  border: 1.5px solid var(--border-color);
 }
 
 .btn-outline:hover:not(:disabled) {
-  background: #f1f5f9;
+  background: var(--bg-muted);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
 }
 
 /* ===== Мобильная версия ===== */

@@ -647,13 +647,13 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
             <div
               className="modal-field"
               style={{
-                background: '#f0f9ff',
-                border: '1px solid #bae6fd',
+                background: 'var(--sky-soft)',
+                border: '1px solid var(--primary-border)',
                 borderRadius: '8px',
                 padding: '10px 12px',
               }}
             >
-              <label style={{ color: '#0369a1', marginBottom: '4px' }}>
+              <label style={{ color: 'var(--sky)', marginBottom: '4px' }}>
                 🔗 Публичная ссылка ({sharedLinkInfo.name})
               </label>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -667,9 +667,10 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
                     minWidth: '180px',
                     padding: '6px 8px',
                     borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid var(--border-color)',
                     fontSize: '13px',
-                    background: '#fff',
+                    background: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
                   }}
                 />
                 {typeof navigator.share === 'function' && (

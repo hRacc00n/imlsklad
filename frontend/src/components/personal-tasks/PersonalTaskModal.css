@@ -4,7 +4,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(15, 23, 42, 0.62);
   backdrop-filter: blur(4px);
   z-index: 1000;
   display: flex;
@@ -26,7 +26,9 @@
 }
 
 .personal-task-modal-content {
-  background: #ffffff;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 16px;
   max-width: 700px;
   width: 100%;
@@ -35,16 +37,16 @@
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-lg);
 }
 
 .personal-task-modal-close {
   position: absolute;
   top: 16px;
   right: 16px;
-  background: rgba(0, 0, 0, 0.6);
-  color: white;
-  border: none;
+  background: rgba(15, 23, 42, 0.68);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 50%;
   width: 36px;
   height: 36px;
@@ -58,29 +60,31 @@
 }
 
 .personal-task-modal-close:hover {
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(15, 23, 42, 0.88);
 }
 
 .personal-task-modal-status {
   padding: 10px 24px;
   font-size: 14px;
   font-weight: 600;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .personal-task-modal-status.status-active {
-  background: #f0fdf4;
-  color: #16a34a;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .personal-task-modal-status.status-completed {
-  background: #f3f4f6;
-  color: #6b7280;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
 }
 
 .personal-task-modal-body {
   padding: 24px 28px 28px 28px;
   overflow-y: auto;
   flex: 1;
+  color: var(--text-primary);
 }
 
 .personal-task-modal-header {
@@ -92,7 +96,7 @@
   margin: 0 0 8px 0;
   font-size: 22px;
   font-weight: 700;
-  color: #1a2332;
+  color: var(--text-primary);
 }
 
 .personal-task-modal-meta {
@@ -100,30 +104,33 @@
   flex-wrap: wrap;
   gap: 16px;
   font-size: 14px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .personal-task-modal-assigned {
   font-size: 14px;
-  color: #4b5563;
+  color: var(--text-secondary);
   margin-bottom: 12px;
   padding: 8px 12px;
-  background: #f9fafb;
-  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
 }
 
 .personal-task-modal-description {
-  background: #f9fafb;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
   padding: 12px 16px;
   border-radius: 8px;
   margin-bottom: 16px;
-  border-left: 3px solid #2563eb;
+  border-left: 3px solid var(--primary);
+  color: var(--text-primary);
 }
 
 .personal-task-modal-description p {
   margin: 0;
   font-size: 15px;
-  color: #374151;
+  color: var(--text-primary);
   line-height: 1.6;
 }
 
@@ -138,7 +145,7 @@
 .personal-task-modal-files h4 {
   margin: 0 0 8px 0;
   font-size: 15px;
-  color: #1a2332;
+  color: var(--text-primary);
 }
 
 .personal-task-modal-actions {
@@ -150,49 +157,49 @@
 
 .personal-task-modal-complete-btn {
   padding: 8px 20px;
-  background: #22c55e;
-  color: white;
+  background: var(--success);
+  color: #ffffff;
   border: none;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: filter 0.2s;
 }
 
 .personal-task-modal-complete-btn:hover {
-  background: #16a34a;
+  filter: brightness(0.92);
 }
 
 .personal-task-modal-delete-btn {
   padding: 8px 20px;
-  background: #ef4444;
-  color: white;
+  background: var(--danger);
+  color: #ffffff;
   border: none;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: filter 0.2s;
 }
 
 .personal-task-modal-delete-btn:hover {
-  background: #dc2626;
+  filter: brightness(0.92);
 }
 
 .personal-task-modal-comments {
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border-color);
   padding-top: 16px;
 }
 
 .personal-task-modal-comments h4 {
   margin: 0 0 12px 0;
   font-size: 16px;
-  color: #1a2332;
+  color: var(--text-primary);
 }
 
 .personal-task-modal-no-comments {
-  color: #9ca3af;
+  color: var(--text-muted);
   font-size: 14px;
   text-align: center;
   padding: 10px 0;
@@ -206,7 +213,7 @@
 
 .personal-task-modal-comment {
   padding: 10px 0;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .personal-task-modal-comment:last-child {
@@ -223,17 +230,17 @@
 .personal-task-modal-comment-author {
   font-weight: 600;
   font-size: 14px;
-  color: #1a2332;
+  color: var(--text-primary);
 }
 
 .personal-task-modal-comment-date {
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--text-muted);
 }
 
 .personal-task-modal-comment-text {
   font-size: 14px;
-  color: #374151;
+  color: var(--text-primary);
   line-height: 1.5;
   margin-bottom: 4px;
 }
@@ -246,6 +253,7 @@
 .personal-task-modal-comment-edit-btn,
 .personal-task-modal-comment-delete-btn {
   background: none;
+  color: var(--text-secondary);
   border: none;
   font-size: 14px;
   cursor: pointer;
@@ -255,11 +263,11 @@
 }
 
 .personal-task-modal-comment-edit-btn:hover {
-  background: #e5e7eb;
+  background: var(--bg-muted);
 }
 
 .personal-task-modal-comment-delete-btn:hover {
-  background: #fee2e2;
+  background: var(--danger-soft);
 }
 
 .personal-task-modal-comment-edit {
@@ -269,7 +277,9 @@
 .personal-task-modal-comment-edit textarea {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   border-radius: 6px;
   font-size: 14px;
   font-family: inherit;
@@ -279,8 +289,8 @@
 
 .personal-task-modal-comment-edit textarea:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 .personal-task-modal-comment-edit-actions {
@@ -299,21 +309,22 @@
 }
 
 .personal-task-modal-comment-edit-actions button:first-child {
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
 }
 
 .personal-task-modal-comment-edit-actions button:first-child:hover {
-  background: #e5e7eb;
+  background: var(--border-color);
+  color: var(--text-primary);
 }
 
 .personal-task-modal-comment-edit-actions button:last-child {
-  background: #2563eb;
-  color: white;
+  background: var(--primary);
+  color: #ffffff;
 }
 
 .personal-task-modal-comment-edit-actions button:last-child:hover {
-  background: #1d4ed8;
+  background: var(--primary-hover);
 }
 
 .personal-task-modal-comment-edit-actions button:last-child:disabled {
@@ -330,7 +341,9 @@
 .personal-task-modal-comment-input textarea {
   flex: 1;
   padding: 8px 14px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
@@ -341,14 +354,14 @@
 
 .personal-task-modal-comment-input textarea:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 .personal-task-modal-comment-input button {
   padding: 8px 24px;
-  background: #2563eb;
-  color: white;
+  background: var(--primary);
+  color: #ffffff;
   border: none;
   border-radius: 8px;
   font-size: 14px;
@@ -360,7 +373,7 @@
 }
 
 .personal-task-modal-comment-input button:hover {
-  background: #1d4ed8;
+  background: var(--primary-hover);
 }
 
 .personal-task-modal-comment-input button:disabled {
@@ -372,11 +385,11 @@
   .personal-task-modal-content {
     max-height: 95vh;
   }
-  
+
   .personal-task-modal-body {
     padding: 16px;
   }
-  
+
   .personal-task-modal-close {
     top: 12px;
     right: 12px;
@@ -384,12 +397,12 @@
     height: 32px;
     font-size: 16px;
   }
-  
+
   .personal-task-modal-comment-input {
     flex-direction: column;
     gap: 8px;
   }
-  
+
   .personal-task-modal-comment-input button {
     width: 100%;
   }
@@ -401,19 +414,20 @@
   flex-direction: column;
   gap: 6px;
   font-size: 14px;
-  color: #4b5563;
+  color: var(--text-secondary);
   margin-bottom: 16px;
   padding: 12px 16px;
-  background: #f9fafb;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
 .personal-task-modal-due-date {
-  color: #4b5563;
+  color: var(--text-secondary);
 }
 
 .personal-task-modal-due-date.overdue {
-  color: #dc2626;
+  color: var(--danger);
   font-weight: 600;
 }
 
@@ -422,20 +436,20 @@
   border-radius: 12px;
   display: inline-block;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .personal-task-modal-priority.priority-low {
-  background: rgba(59, 130, 246, 0.15);
-  color: #3b82f6;
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .personal-task-modal-priority.priority-medium {
-  background: rgba(234, 179, 8, 0.15);
-  color: #ca8a04;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .personal-task-modal-priority.priority-high {
-  background: rgba(239, 68, 68, 0.15);
-  color: #dc2626;
+  background: var(--danger-soft);
+  color: var(--danger);
 }

@@ -5,7 +5,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(15, 23, 42, 0.62);
   backdrop-filter: blur(4px);
   z-index: 1000;
   display: flex;
@@ -28,7 +28,9 @@
 
 /* === Контент === */
 .gallery-modal-content {
-  background: #ffffff;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 16px;
   max-width: 900px;
   width: 100%;
@@ -37,7 +39,7 @@
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-lg);
 }
 
 /* === Кнопка закрытия === */
@@ -45,9 +47,9 @@
   position: absolute;
   top: 16px;
   right: 16px;
-  background: rgba(0, 0, 0, 0.6);
-  color: white;
-  border: none;
+  background: rgba(15, 23, 42, 0.68);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 50%;
   width: 36px;
   height: 36px;
@@ -61,7 +63,7 @@
 }
 
 .gallery-modal-close:hover {
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(15, 23, 42, 0.88);
 }
 
 /* === Тело модалки === */
@@ -69,6 +71,7 @@
   padding: 24px 28px 28px 28px;
   overflow-y: auto;
   flex: 1;
+  color: var(--text-primary);
 }
 
 /* === Заголовок === */
@@ -81,7 +84,7 @@
   margin: 0 0 8px 0;
   font-size: 24px;
   font-weight: 700;
-  color: #1a2332;
+  color: var(--text-primary);
 }
 
 .gallery-modal-meta {
@@ -89,7 +92,7 @@
   flex-wrap: wrap;
   gap: 16px;
   font-size: 14px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .gallery-modal-meta span {
@@ -115,7 +118,8 @@
   overflow: hidden;
   cursor: pointer;
   transition: transform 0.2s;
-  background: #f3f4f6;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
 }
 
 .gallery-modal-photo-item:hover {
@@ -131,8 +135,9 @@
 .gallery-modal-no-photos {
   text-align: center;
   padding: 30px 20px;
-  color: #9ca3af;
-  background: #f9fafb;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-color);
   border-radius: 8px;
   font-size: 16px;
 }
@@ -147,13 +152,13 @@
 }
 
 .gallery-modal-add-photos-btn {
-  background: #f3f4f6;
-  border: 1px dashed #d1d5db;
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
   border-radius: 8px;
   padding: 10px 16px;
   font-size: 14px;
   font-weight: 500;
-  color: #4b5563;
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.2s;
   width: 100%;
@@ -161,22 +166,23 @@
 }
 
 .gallery-modal-add-photos-btn:hover {
-  background: #e5e7eb;
-  border-color: #9ca3af;
+  background: var(--bg-muted);
+  border-color: var(--primary);
+  color: var(--text-primary);
 }
 
 .gallery-modal-photo-uploader {
   margin-top: 12px;
   padding: 16px;
-  background: #f9fafb;
+  background: var(--bg-subtle);
   border-radius: 8px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-color);
 }
 
 .gallery-modal-save-btn {
   margin-top: 12px;
-  background: #2563eb;
-  color: white;
+  background: var(--primary);
+  color: #ffffff;
   border: none;
   border-radius: 8px;
   padding: 10px 20px;
@@ -188,7 +194,7 @@
 }
 
 .gallery-modal-save-btn:hover {
-  background: #1d4ed8;
+  background: var(--primary-hover);
 }
 
 .gallery-modal-save-btn:disabled {
@@ -198,34 +204,35 @@
 
 /* === Описание === */
 .gallery-modal-description {
-  background: #f9fafb;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
   padding: 14px 16px;
   border-radius: 8px;
   margin-bottom: 20px;
-  border-left: 3px solid #2563eb;
+  border-left: 3px solid var(--primary);
 }
 
 .gallery-modal-description p {
   margin: 0;
   font-size: 15px;
-  color: #374151;
+  color: var(--text-primary);
   line-height: 1.6;
 }
 
 /* === Комментарии === */
 .gallery-modal-comments {
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border-color);
   padding-top: 20px;
 }
 
 .gallery-modal-comments h4 {
   margin: 0 0 16px 0;
   font-size: 16px;
-  color: #1a2332;
+  color: var(--text-primary);
 }
 
 .gallery-modal-no-comments {
-  color: #9ca3af;
+  color: var(--text-muted);
   font-size: 14px;
   text-align: center;
   padding: 10px 0;
@@ -239,7 +246,7 @@
 
 .gallery-modal-comment {
   padding: 12px 0;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .gallery-modal-comment:last-child {
@@ -256,17 +263,17 @@
 .gallery-modal-comment-author {
   font-weight: 600;
   font-size: 14px;
-  color: #1a2332;
+  color: var(--text-primary);
 }
 
 .gallery-modal-comment-date {
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--text-muted);
 }
 
 .gallery-modal-comment-text {
   font-size: 14px;
-  color: #374151;
+  color: var(--text-primary);
   line-height: 1.5;
   margin-bottom: 4px;
 }
@@ -279,6 +286,7 @@
 .gallery-modal-comment-edit-btn,
 .gallery-modal-comment-delete-btn {
   background: none;
+  color: var(--text-secondary);
   border: none;
   font-size: 14px;
   cursor: pointer;
@@ -288,11 +296,11 @@
 }
 
 .gallery-modal-comment-edit-btn:hover {
-  background: #e5e7eb;
+  background: var(--bg-muted);
 }
 
 .gallery-modal-comment-delete-btn:hover {
-  background: #fee2e2;
+  background: var(--danger-soft);
 }
 
 /* === Редактирование комментария === */
@@ -303,7 +311,9 @@
 .gallery-modal-comment-edit textarea {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   border-radius: 6px;
   font-size: 14px;
   font-family: inherit;
@@ -313,8 +323,8 @@
 
 .gallery-modal-comment-edit textarea:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 .gallery-modal-comment-edit-actions {
@@ -333,21 +343,22 @@
 }
 
 .gallery-modal-comment-edit-actions button:first-child {
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
 }
 
 .gallery-modal-comment-edit-actions button:first-child:hover {
-  background: #e5e7eb;
+  background: var(--border-color);
+  color: var(--text-primary);
 }
 
 .gallery-modal-comment-edit-actions button:last-child {
-  background: #2563eb;
-  color: white;
+  background: var(--primary);
+  color: #ffffff;
 }
 
 .gallery-modal-comment-edit-actions button:last-child:hover {
-  background: #1d4ed8;
+  background: var(--primary-hover);
 }
 
 .gallery-modal-comment-edit-actions button:last-child:disabled {
@@ -365,7 +376,9 @@
 .gallery-modal-comment-input textarea {
   flex: 1;
   padding: 10px 14px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
@@ -376,14 +389,14 @@
 
 .gallery-modal-comment-input textarea:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 .gallery-modal-comment-input button {
   padding: 10px 24px;
-  background: #2563eb;
-  color: white;
+  background: var(--primary);
+  color: #ffffff;
   border: none;
   border-radius: 8px;
   font-size: 14px;
@@ -395,7 +408,7 @@
 }
 
 .gallery-modal-comment-input button:hover {
-  background: #1d4ed8;
+  background: var(--primary-hover);
 }
 
 .gallery-modal-comment-input button:disabled {

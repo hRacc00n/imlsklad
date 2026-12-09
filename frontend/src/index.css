@@ -46,6 +46,20 @@
   --sky: #0284c7;
   --sky-soft: #f0f9ff;
 
+  /* Legacy --color-* aliases */
+  --color-bg-primary: var(--bg-surface);
+  --color-bg-secondary: var(--bg-subtle);
+  --color-bg-tertiary: var(--bg-muted);
+  --color-bg-hover: var(--bg-muted);
+  --color-border: var(--border-color);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-light: var(--primary-soft);
+  --color-success: var(--success);
+  --color-success-light: var(--success-soft);
+
   /* Layout Dimensions */
   --sidebar-width: 260px;
   --header-height: 60px;
@@ -200,26 +214,113 @@ a {
 :root[data-theme='dark'] .gallery-card,
 :root[data-theme='dark'] .news-card,
 :root[data-theme='dark'] .task-modal-content,
-:root[data-theme='dark'] .personal-task-modal,
-:root[data-theme='dark'] .personal-task-form-modal,
-:root[data-theme='dark'] .hub-task-form-modal,
-:root[data-theme='dark'] .news-form-modal,
+:root[data-theme='dark'] .personal-task-modal-content,
+:root[data-theme='dark'] .personal-task-form-content,
+:root[data-theme='dark'] .hub-modal-content,
+:root[data-theme='dark'] .news-modal-content,
 :root[data-theme='dark'] .gallery-modal-content,
 :root[data-theme='dark'] .modal-content,
 :root[data-theme='dark'] .date-range-picker-popup,
-:root[data-theme='dark'] .notification-dropdown,
+:root[data-theme='dark'] .notifications-dropdown,
 :root[data-theme='dark'] .roles-table-container,
+:root[data-theme='dark'] .users-table-container,
 :root[data-theme='dark'] .role-card,
 :root[data-theme='dark'] .duties-card,
+:root[data-theme='dark'] .duties-form-card,
+:root[data-theme='dark'] .duties-list-card,
 :root[data-theme='dark'] .vacations-card,
+:root[data-theme='dark'] .vacations-form-card,
+:root[data-theme='dark'] .vacations-list-card,
 :root[data-theme='dark'] .stat-card,
+:root[data-theme='dark'] .stats-card,
 :root[data-theme='dark'] .stats-table-container,
+:root[data-theme='dark'] .stats-filter-bar,
+:root[data-theme='dark'] .stats-tabs,
+:root[data-theme='dark'] .stats-section,
 :root[data-theme='dark'] .contractors-table-wrapper,
-:root[data-theme='dark'] .items-table,
-:root[data-theme='dark'] .items-table-wrapper {
+:root[data-theme='dark'] .contractors-section,
+:root[data-theme='dark'] .complaints-card,
+:root[data-theme='dark'] .complaints-table-container,
+:root[data-theme='dark'] .complaints-modal-content,
+:root[data-theme='dark'] .categories-table-container,
+:root[data-theme='dark'] .categories-modal-content,
+:root[data-theme='dark'] .error-types-table-container,
+:root[data-theme='dark'] .error-types-modal-content,
+:root[data-theme='dark'] .users-modal-content,
+:root[data-theme='dark'] .roles-modal-content,
+:root[data-theme='dark'] .system-card,
+:root[data-theme='dark'] .system-info-card,
+:root[data-theme='dark'] .complaint-form-card,
+:root[data-theme='dark'] .receipt-card {
   background: var(--bg-surface) !important;
   border-color: var(--border-color) !important;
   color: var(--text-primary) !important;
+}
+
+:root[data-theme='dark'] .admin-content table,
+:root[data-theme='dark'] .admin-content thead,
+:root[data-theme='dark'] .admin-content th,
+:root[data-theme='dark'] .admin-content td {
+  border-color: var(--border-color) !important;
+}
+
+:root[data-theme='dark'] .admin-content thead th {
+  background: var(--bg-subtle) !important;
+  color: var(--text-muted) !important;
+}
+
+:root[data-theme='dark'] .admin-content tbody tr {
+  background: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+}
+
+:root[data-theme='dark'] .admin-content tbody tr:hover {
+  background: var(--bg-subtle) !important;
+}
+
+:root[data-theme='dark'] .admin-content h1,
+:root[data-theme='dark'] .admin-content h2,
+:root[data-theme='dark'] .admin-content h3,
+:root[data-theme='dark'] .admin-content h4,
+:root[data-theme='dark'] .admin-content td,
+:root[data-theme='dark'] .admin-content label,
+:root[data-theme='dark'] .complaints-modal-content h2,
+:root[data-theme='dark'] .complaints-modal-content h3,
+:root[data-theme='dark'] .categories-modal-content h2,
+:root[data-theme='dark'] .error-types-modal-content h2,
+:root[data-theme='dark'] .users-modal-content h2,
+:root[data-theme='dark'] .roles-modal-content h2,
+:root[data-theme='dark'] .complaint-page h1,
+:root[data-theme='dark'] .complaint-page label,
+:root[data-theme='dark'] .receipt-page h1,
+:root[data-theme='dark'] .receipt-page label {
+  color: var(--text-primary) !important;
+}
+
+:root[data-theme='dark'] .complaint-page,
+:root[data-theme='dark'] .receipt-page {
+  background: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
+}
+
+:root[data-theme='dark'] .complaints-modal-text,
+:root[data-theme='dark'] .stats-tab,
+:root[data-theme='dark'] .admin-content .filter-btn,
+:root[data-theme='dark'] .admin-content .btn-cancel,
+:root[data-theme='dark'] .users-modal-cancel,
+:root[data-theme='dark'] .roles-modal-cancel,
+:root[data-theme='dark'] .categories-modal-cancel,
+:root[data-theme='dark'] .error-types-modal-cancel,
+:root[data-theme='dark'] .complaints-modal-cancel {
+  background: var(--bg-subtle) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
+}
+
+:root[data-theme='dark'] .stats-tab.active {
+  background: var(--primary) !important;
+  color: #ffffff !important;
+  border-color: var(--primary) !important;
 }
 
 :root[data-theme='dark'] .task-comment-box,
@@ -228,7 +329,6 @@ a {
 :root[data-theme='dark'] .modal-error-form,
 :root[data-theme='dark'] .modal-error-item,
 :root[data-theme='dark'] .file-item,
-:root[data-theme='dark'] .items-table thead th,
 :root[data-theme='dark'] .personal-task-item {
   background: var(--bg-subtle) !important;
   border-color: var(--border-color) !important;

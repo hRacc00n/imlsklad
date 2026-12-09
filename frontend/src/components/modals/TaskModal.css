@@ -5,7 +5,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(15, 23, 42, 0.58);
   backdrop-filter: blur(4px);
   display: flex;
   justify-content: center;
@@ -16,17 +16,19 @@
 }
 
 .task-modal-content {
-  background: #ffffff;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 20px;
   max-width: 700px;
   width: 100%;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-lg);
   animation: slideIn 0.25s ease;
   display: flex;
   flex-direction: column;
-  padding: 0; /* ← важно: убираем padding у контейнера */
+  padding: 0;
 }
 
 /* ===== Статусная полоска ===== */
@@ -41,18 +43,18 @@
 }
 
 .modal-status-bar.status-new {
-  background: #fef3c7;
-  color: #d97706;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .modal-status-bar.status-in_progress {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .modal-status-bar.status-completed {
-  background: #d1fae5;
-  color: #059669;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .modal-sla-badge {
@@ -82,14 +84,14 @@
   justify-content: space-between;
   align-items: center;
   padding: 18px 24px 12px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
 }
 
 .modal-header h2 {
   font-size: 20px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -98,7 +100,7 @@
   border: none;
   font-size: 24px;
   cursor: pointer;
-  color: #94a3b8;
+  color: var(--text-muted);
   padding: 4px 8px;
   border-radius: 8px;
   transition: all 0.2s;
@@ -110,8 +112,8 @@
 }
 
 .modal-close:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--bg-muted);
+  color: var(--text-primary);
 }
 
 /* ===== Мета: Автор + Дата ===== */
@@ -120,19 +122,20 @@
   justify-content: space-between;
   align-items: center;
   padding-bottom: 12px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--border-color);
   margin-bottom: 16px;
   font-size: 14px;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .modal-author {
   font-weight: 500;
-  color: #1e293b;
+  color: var(--text-primary);
 }
 
 .modal-date {
   font-size: 13px;
+  color: var(--text-muted);
 }
 
 /* ===== Поля ===== */
@@ -140,6 +143,7 @@
   padding: 16px 24px;
   flex: 1;
   overflow-y: auto;
+  color: var(--text-primary);
 }
 
 .modal-field {
@@ -152,24 +156,24 @@
 .modal-field label {
   font-size: 13px;
   font-weight: 600;
-  color: #64748b;
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.3px;
 }
 
 .modal-field span {
   font-size: 15px;
-  color: #1e293b;
+  color: var(--text-primary);
 }
 
 .modal-comment-box {
-  background: #f8fafc;
+  background: var(--bg-subtle);
   border-radius: 10px;
   padding: 12px 16px;
   font-size: 15px;
-  color: #1e293b;
+  color: var(--text-primary);
   line-height: 1.6;
-  border: 1px solid #f1f5f9;
+  border: 1px solid var(--border-color);
   min-height: 60px;
 }
 
@@ -185,7 +189,7 @@
   height: 120px;
   object-fit: cover;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   cursor: pointer;
   transition: transform 0.2s;
 }
@@ -198,13 +202,13 @@
 .modal-comments {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
 }
 
 .modal-comments h4 {
   font-size: 15px;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--text-primary);
   margin-bottom: 12px;
 }
 
@@ -218,7 +222,8 @@
 }
 
 .comment-item {
-  background: #f8fafc;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
   padding: 10px 14px;
   border-radius: 10px;
 }
@@ -226,20 +231,20 @@
 .comment-author {
   font-weight: 600;
   font-size: 13px;
-  color: #0f172a;
+  color: var(--text-primary);
   display: block;
 }
 
 .comment-text {
   font-size: 14px;
-  color: #1e293b;
+  color: var(--text-primary);
   display: block;
   margin: 2px 0;
 }
 
 .comment-date {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .comment-input-wrap {
@@ -250,7 +255,9 @@
 .comment-input-wrap input {
   flex: 1;
   padding: 10px 14px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   border-radius: 10px;
   font-size: 14px;
   outline: none;
@@ -259,7 +266,7 @@
 }
 
 .comment-input-wrap input:focus {
-  border-color: #2563eb;
+  border-color: var(--primary);
 }
 
 /* ===== Футер ===== */
@@ -267,9 +274,9 @@
   display: flex;
   gap: 12px;
   padding: 16px 24px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
   flex-wrap: wrap;
-  background: #f8fafc;
+  background: var(--bg-subtle);
   border-radius: 0 0 20px 20px;
   flex-shrink: 0;
 }
@@ -349,14 +356,16 @@
   padding: 10px 24px;
   font-size: 16px;
   font-weight: 600;
-  color: #16a34a;
-  background: #f0fdf4;
+  color: var(--success);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
   border-radius: 10px;
 }
 
 .modal-icon-btn {
   background: transparent;
-  border: 1px solid #e2e8f0;
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-size: 18px;
   padding: 8px 12px;
@@ -370,12 +379,12 @@
 }
 
 .modal-icon-btn:hover {
-  background: #f1f5f9;
+  background: var(--bg-muted);
 }
 
 .modal-icon-btn-danger:hover {
-  background: #fee2e2;
-  border-color: #fecaca;
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
 }
 
 .modal-actions-right {
@@ -388,7 +397,9 @@
 .modal-edit-textarea {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   border-radius: 10px;
   font-size: 15px;
   font-family: inherit;
@@ -399,8 +410,8 @@
 .modal-edit-input:focus,
 .modal-edit-textarea:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 .modal-edit-textarea {
@@ -413,7 +424,7 @@
   margin-top: 4px;
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   max-width: 300px;
   cursor: pointer;
 }
@@ -433,9 +444,9 @@
 .modal-errors-section {
   margin-top: 8px;
   padding: 16px;
-  background: #fef2f2;
+  background: var(--danger-soft);
   border-radius: 12px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
 }
 
 .modal-errors-header {
@@ -450,7 +461,7 @@
 .modal-errors-header label {
   font-size: 13px;
   font-weight: 600;
-  color: #dc2626;
+  color: var(--danger);
   text-transform: uppercase;
   letter-spacing: 0.3px;
   margin: 0;
@@ -458,34 +469,36 @@
 
 .modal-error-add-btn {
   padding: 6px 14px;
-  background: #dc2626;
-  color: white;
+  background: var(--danger);
+  color: #ffffff;
   border: none;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: filter 0.2s;
 }
 
 .modal-error-add-btn:hover {
-  background: #b91c1c;
+  filter: brightness(0.92);
 }
 
 /* Форма добавления */
 .modal-error-form {
-  background: white;
+  background: var(--bg-surface);
   padding: 12px;
   border-radius: 10px;
   margin-bottom: 12px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
 }
 
 .modal-error-select,
 .modal-error-textarea {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
@@ -497,8 +510,8 @@
 .modal-error-select:focus,
 .modal-error-textarea:focus {
   outline: none;
-  border-color: #dc2626;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
 }
 
 .modal-error-textarea {
@@ -514,9 +527,9 @@
 
 .modal-error-cancel {
   padding: 8px 16px;
-  background: #f1f5f9;
-  color: #64748b;
-  border: none;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
@@ -525,23 +538,23 @@
 }
 
 .modal-error-cancel:hover {
-  background: #e2e8f0;
+  background: var(--border-color);
 }
 
 .modal-error-submit {
   padding: 8px 16px;
-  background: #dc2626;
-  color: white;
+  background: var(--danger);
+  color: #ffffff;
   border: none;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: filter 0.2s;
 }
 
 .modal-error-submit:hover:not(:disabled) {
-  background: #b91c1c;
+  filter: brightness(0.92);
 }
 
 .modal-error-submit:disabled {
@@ -557,12 +570,11 @@
 }
 
 .modal-error-item {
-  background: white;
+  background: var(--bg-surface);
   padding: 12px;
   border-radius: 10px;
-  border-left: 3px solid #dc2626;
-  border: 1px solid #fecaca;
-  border-left-width: 3px;
+  border: 1px solid var(--danger-border);
+  border-left: 3px solid var(--danger);
 }
 
 .modal-error-item-header {
@@ -576,11 +588,12 @@
 .modal-error-type {
   font-size: 14px;
   font-weight: 600;
-  color: #dc2626;
+  color: var(--danger);
 }
 
 .modal-error-delete {
   background: transparent;
+  color: var(--text-muted);
   border: none;
   cursor: pointer;
   font-size: 16px;
@@ -590,12 +603,13 @@
 }
 
 .modal-error-delete:hover {
-  background: #fee2e2;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .modal-error-description {
   font-size: 14px;
-  color: #1e293b;
+  color: var(--text-primary);
   line-height: 1.5;
   margin-bottom: 4px;
   word-break: break-word;
@@ -603,12 +617,12 @@
 
 .modal-error-meta {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .modal-errors-empty {
   font-size: 14px;
-  color: #94a3b8;
+  color: var(--text-muted);
   text-align: center;
   padding: 12px;
   font-style: italic;
@@ -635,22 +649,18 @@
   }
 }
 
-
-/* Unified Modal Surface Polish */
-.task-modal-overlay {
-  background: rgba(15, 23, 42, 0.52);
-  backdrop-filter: blur(4px);
-}
 .task-modal {
-  border: 1px solid var(--border-color, #e2e8f0);
+  border: 1px solid var(--border-color);
   border-radius: 18px;
-  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+  box-shadow: var(--shadow-lg);
 }
+
 @media (max-width: 640px) {
   .task-modal-overlay {
     align-items: flex-end;
     padding: 0;
   }
+
   .task-modal {
     border-radius: 20px 20px 0 0;
     max-height: 92dvh;

@@ -1,8 +1,9 @@
 .task-card {
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: var(--radius-lg, 16px);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-xs);
   transition: all 0.25s ease;
   cursor: pointer;
   display: flex;
@@ -13,33 +14,43 @@
 }
 
 .task-card:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-2px);
 }
 
 /* ===== Статусная полоска ===== */
 .task-status-bar {
-  padding: 6px 16px;
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  font-size: 13px;
   font-weight: 600;
   text-align: center;
   letter-spacing: 0.3px;
   flex-shrink: 0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .task-status-bar.status-new {
-  background: #fef3c7;
-  color: #d97706;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .task-status-bar.status-in_progress {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.task-status-bar.status-completed {
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .task-card.is-overdue {
   border-color: var(--danger-border);
-  box-shadow: 0 2px 10px rgba(220, 38, 38, 0.1);
+  box-shadow: 0 2px 10px rgba(220, 38, 38, 0.14);
 }
 
 .task-card-sla-badge {
@@ -64,17 +75,13 @@
   color: #ffffff;
 }
 
-.task-status-bar.status-completed {
-  background: #d1fae5;
-  color: #059669;
-}
-
 /* ===== Тело карточки ===== */
 .task-card-body {
   padding: 14px 16px 12px;
   display: flex;
   flex-direction: column;
   flex: 1;
+  color: var(--text-primary);
 }
 
 /* Шапка: автор + дата */
@@ -83,50 +90,51 @@
   justify-content: space-between;
   align-items: center;
   font-size: 13px;
-  color: #64748b;
+  color: var(--text-muted);
   margin-bottom: 10px;
 }
 
 .task-author {
-  font-weight: 500;
-  color: #1e293b;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .task-author-label {
-  color: #64748b;
+  color: var(--text-muted);
   font-weight: 400;
 }
 
 .task-date {
   font-size: 12px;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
 /* Кто привез */
 .task-supplier {
   font-size: 14px;
-  color: #1e293b;
+  color: var(--text-primary);
   margin-bottom: 8px;
 }
 
 .task-supplier strong {
-  color: #0f172a;
+  color: var(--text-secondary);
 }
 
 /* Комментарий с фиксированной минимальной высотой */
 .task-comment-box {
-  background: #f8fafc;
+  background: var(--bg-subtle);
   border-radius: 10px;
   padding: 10px 14px;
   font-size: 14px;
-  color: #1e293b;
+  color: var(--text-primary);
   line-height: 1.5;
   min-height: 60px;
   max-height: 80px;
   overflow: hidden;
   flex: 0 0 auto;
   margin-bottom: 10px;
-  border: 1px solid #f1f5f9;
+  border: 1px solid var(--border-color);
   word-break: break-word;
 }
 
@@ -143,8 +151,8 @@
   height: 56px;
   border-radius: 8px;
   overflow: hidden;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
   flex-shrink: 0;
 }
 
@@ -158,14 +166,14 @@
   width: 56px;
   height: 56px;
   border-radius: 8px;
-  background: #eef2ff;
+  background: var(--indigo-soft);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
   font-weight: 600;
-  color: #4f46e5;
-  border: 1px solid #e2e8f0;
+  color: var(--indigo);
+  border: 1px solid var(--border-color);
   flex-shrink: 0;
 }
 
@@ -173,7 +181,7 @@
 .task-card-footer {
   margin-top: auto;
   padding-top: 10px;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -187,8 +195,9 @@
 
 .task-comments-indicator {
   font-size: 13px;
-  color: #64748b;
-  background: #f1f5f9;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
   padding: 2px 10px;
   border-radius: 12px;
   font-weight: 500;
@@ -204,12 +213,108 @@
   align-items: center;
 }
 
-/* Кнопки */
-
 .status-completed {
   font-size: 13px;
-  color: #22c55e;
+  color: var(--success);
   font-weight: 600;
+}
+
+/* ===== Админские кнопки в статус-баре ===== */
+.task-admin-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* ===== Стили для счетов / отгрузок / ЭйрТрафик ===== */
+.task-invoice-number {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 4px 0 8px 0;
+  color: var(--text-primary);
+}
+
+.task-invoice-title,
+.task-order-title,
+.task-airtraffic-title {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--primary);
+}
+
+.task-invoice-details {
+  display: flex;
+  gap: 16px;
+  margin: 8px 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.task-invoice-details span {
+  padding: 2px 10px;
+  border-radius: 4px;
+}
+
+.task-invoice-field,
+.task-order-field,
+.task-airtraffic-field {
+  padding: 4px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.task-invoice-field strong,
+.task-order-field strong,
+.task-airtraffic-field strong {
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.task-airtraffic-image {
+  margin: 8px 0;
+  cursor: pointer;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  max-width: 200px;
+}
+
+.task-airtraffic-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  transition: transform 0.2s;
+}
+
+.task-airtraffic-img:hover {
+  transform: scale(1.02);
+}
+
+/* ===== Бейдж ошибки ===== */
+.task-error-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  background: var(--danger);
+  color: #ffffff;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-left: auto;
+  animation: pulse-error 2s infinite;
+}
+
+@keyframes pulse-error {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
 }
 
 /* ===== Мобильные устройства ===== */
@@ -262,185 +367,13 @@
     font-size: 11px;
     padding: 1px 8px;
   }
-}
 
-/* ===== Админские кнопки в статус-баре ===== */
-.task-admin-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-}
-
-/* Статус-бар должен быть flex контейнером */
-.task-status-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 12px;
-  border-radius: 8px 8px 0 0;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-/* Немного отступаем для маленьких экранов */
-@media (max-width: 480px) {
   .task-admin-actions {
     gap: 2px;
   }
-}
 
-/* Стили для счетов */
-.task-invoice-details {
-  display: flex;
-  gap: 16px;
-  margin: 8px 0;
-  font-size: 14px;
-  color: var(--color-text-secondary, #495057);
-}
-
-.task-invoice-details span {
-  padding: 2px 10px;
-  border-radius: 4px;
-}
-
-/* Стили для счетов */
-.task-invoice-number {
-  font-size: 15px;
-  font-weight: 500;
-  margin: 4px 0 8px 0;
-  color: var(--color-text-primary, #212529);
-}
-
-.task-invoice-title {
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--color-primary, #0d6efd);
-}
-
-.task-invoice-details {
-  display: flex;
-  gap: 16px;
-  margin: 8px 0;
-  font-size: 14px;
-  color: var(--color-text-secondary, #495057);
-}
-
-/* Стили для полей счетов - каждая строка отдельно */
-.task-invoice-field {
-  padding: 4px 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--color-text-primary, #212529);
-}
-
-.task-invoice-field strong {
-  color: var(--color-text-secondary, #495057);
-  font-weight: 600;
-  margin-right: 4px;
-}
-
-/* Стили для полей отгрузок */
-.task-order-field {
-  padding: 4px 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--color-text-primary, #212529);
-}
-
-.task-order-field strong {
-  color: var(--color-text-secondary, #495057);
-  font-weight: 600;
-  margin-right: 4px;
-}
-
-.task-order-title {
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--color-primary, #0d6efd);
-}
-
-/* Стили для ЭйрТрафик */
-.task-airtraffic-title {
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--color-primary, #0d6efd);
-}
-
-.task-airtraffic-field {
-  padding: 4px 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--color-text-primary, #212529);
-}
-
-.task-airtraffic-field strong {
-  color: var(--color-text-secondary, #495057);
-  font-weight: 600;
-  margin-right: 4px;
-}
-
-.task-airtraffic-image {
-  margin: 8px 0;
-  cursor: pointer;
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  max-width: 200px;
-}
-
-.task-airtraffic-img {
-  width: 100%;
-  height: auto;
-  display: block;
-  transition: transform 0.2s;
-}
-
-.task-airtraffic-img:hover {
-  transform: scale(1.02);
-}
-
-/* ===== Бейдж ошибки ===== */
-.task-error-badge {
-  display: inline-block;
-  padding: 2px 10px;
-  background: #dc2626;
-  color: white;
-  border-radius: 10px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  margin-left: auto;
-  animation: pulse-error 2s infinite;
-}
-
-@keyframes pulse-error {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.7;
-  }
-}
-
-/* Адаптив */
-@media (max-width: 480px) {
   .task-error-badge {
     font-size: 10px;
     padding: 1px 8px;
   }
-}
-
-
-/* Unified IMLSKLAD Design Polish */
-.task-card {
-  background: var(--bg-surface, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: var(--radius-lg, 16px);
-  box-shadow: var(--shadow-xs, 0 1px 2px rgba(15, 23, 42, 0.04));
-}
-.task-card:hover {
-  border-color: var(--primary-border, #bfdbfe);
-  box-shadow: var(--shadow-sm, 0 2px 8px rgba(15, 23, 42, 0.06));
 }
