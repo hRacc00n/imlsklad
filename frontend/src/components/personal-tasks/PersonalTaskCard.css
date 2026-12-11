@@ -1,18 +1,20 @@
 .personal-task-card {
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
   cursor: pointer;
   transition: all 0.25s ease;
-  border: 1px solid #e8ecf1;
+  border: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
 }
 
 .personal-task-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+  transform: translateY(-3px);
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-sm);
 }
 
 .personal-task-status-bar {
@@ -22,17 +24,17 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #e8ecf1;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .personal-task-status-bar.status-active {
-  background: #f0fdf4;
-  color: #16a34a;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .personal-task-status-bar.status-completed {
-  background: #f3f4f6;
-  color: #6b7280;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
 }
 
 .personal-task-delete-btn {
@@ -42,13 +44,13 @@
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 4px;
-  transition: background 0.2s;
-  color: #9ca3af;
+  transition: background 0.2s, color 0.2s;
+  color: var(--text-muted);
 }
 
 .personal-task-delete-btn:hover {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .personal-task-card-body {
@@ -70,13 +72,13 @@
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  color: #1a2332;
+  color: var(--text-primary);
   flex: 1;
 }
 
 .personal-task-date {
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -85,16 +87,11 @@
   flex-wrap: wrap;
   gap: 12px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-muted);
   margin-bottom: 10px;
 }
 
-.personal-task-author {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
+.personal-task-author,
 .personal-task-assigned {
   display: flex;
   align-items: center;
@@ -104,7 +101,7 @@
 .personal-task-description {
   margin: 0 0 12px 0;
   font-size: 14px;
-  color: #4b5563;
+  color: var(--text-secondary);
   line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -116,7 +113,7 @@
 .personal-task-footer {
   margin-top: auto;
   padding-top: 12px;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -126,15 +123,10 @@
   display: flex;
   gap: 12px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
-.personal-task-items {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
+.personal-task-items,
 .personal-task-comments {
   display: flex;
   align-items: center;
@@ -142,19 +134,19 @@
 }
 
 .personal-task-complete-btn {
-  background: #22c55e;
-  color: white;
+  background: var(--success);
+  color: #ffffff;
   border: none;
   border-radius: 6px;
   padding: 6px 14px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: filter 0.2s;
 }
 
 .personal-task-complete-btn:hover {
-  background: #16a34a;
+  filter: brightness(0.92);
 }
 
 /* Срок выполнения и приоритет */
@@ -169,11 +161,11 @@
 }
 
 .personal-task-due-date {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .personal-task-due-date.overdue {
-  color: #dc2626;
+  color: var(--danger);
   font-weight: 600;
 }
 
@@ -181,28 +173,20 @@
   padding: 2px 10px;
   border-radius: 12px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .personal-task-priority.priority-low {
-  background: rgba(59, 130, 246, 0.15);
-  color: #3b82f6;
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .personal-task-priority.priority-medium {
-  background: rgba(234, 179, 8, 0.15);
-  color: #ca8a04;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .personal-task-priority.priority-high {
-  background: rgba(239, 68, 68, 0.15);
-  color: #dc2626;
-}
-
-
-.personal-task-card {
-  background: var(--bg-surface, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: var(--radius-lg, 16px);
-  box-shadow: var(--shadow-xs, 0 1px 2px rgba(15, 23, 42, 0.04));
+  background: var(--danger-soft);
+  color: var(--danger);
 }

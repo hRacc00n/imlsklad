@@ -1,11 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { UserCheck, Clock, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppContext } from '../../contexts/AppContext';
 import { useModal } from '../../contexts/ModalContext';
 import TaskCard from '../tasks/TaskCard';
 import ImageGallery from '../common/ImageGallery';
 import HubHeader from './HubHeader';
+import HubFilterBar from './HubFilterBar';
 import HubTaskFormModal from './HubTaskFormModal';
 import useTasks from '../../hooks/useTasks';
 import useTaskList from '../../hooks/useTaskList';
@@ -34,13 +36,17 @@ function HubPage({ config, hideCreateButton = false, customHeaderButton = null }
   const [editingTask, setEditingTask] = useState(null);
 
   // Хуки для работы с задачами
-  const { 
-    tasks, 
-    loading, 
-    loadingMore, 
-    hasNext, 
-    hideCompleted,
-    toggleHideCompleted,
+  const {
+    tasks,
+    counts,
+    loading,
+    loadingMore,
+    hasNext,
+    filters,
+    setFilter,
+    toggleFilter,
+    resetFilters,
+    hasActiveFilters,
     loadMore,
     refresh,
     searchQuery,
@@ -49,7 +55,8 @@ function HubPage({ config, hideCreateButton = false, customHeaderButton = null }
     apiUrl: config.apiUrl,
     perPage: config.perPage || 10,
     hideCompletedByDefault: config.hideCompletedByDefault !== false,
-    storageKey: `${config.id}_hide_completed`,
+    storageKey: `${config.id}_filters_v1`,
+    legacyStorageKey: `${config.id}_hide_completed`,
   });
 
   const {
@@ -109,10 +116,7 @@ function HubPage({ config, hideCreateButton = false, customHeaderButton = null }
     return () => window.removeEventListener('sse-message', handleSSEEvent);
   }, [refresh]);
 
-  // Обновляем список при изменении поискового запроса
-  useEffect(() => {
-    refresh();
-  }, [searchQuery]);
+  // Поиск и смена фильтров автоматически запускают загрузку внутри useTaskList
 
   // Обработчики
   const handleBack = () => navigate('/');
@@ -159,14 +163,58 @@ function HubPage({ config, hideCreateButton = false, customHeaderButton = null }
 
   // Формируем поля формы из конфигурации
   const formFields = config.formFields || [];
+  const supportsErrorsFilter = config.id === 'regions' || config.id === 'spb';
+
+  const statusTabs = useMemo(
+    () => [
+      { value: 'active', label: 'Активные', count: counts?.active },
+      { value: 'new', label: 'Новые', count: counts?.new },
+      { value: 'in_progress', label: 'В работе', count: counts?.in_progress, tone: 'warning' },
+      { value: 'completed', label: 'Выполненные', count: counts?.completed, tone: 'success' },
+      { value: 'all', label: 'Все', count: counts?.all },
+    ],
+    [counts]
+  );
+
+  const quickFilters = useMemo(() => {
+    const list = [
+      {
+        key: 'onlyMine',
+        label: 'Мои',
+        active: filters.onlyMine,
+        count: counts?.mine,
+        icon: UserCheck,
+        tone: 'primary',
+      },
+      {
+        key: 'overdue',
+        label: 'Просроченные',
+        active: filters.overdue,
+        count: counts?.overdue,
+        icon: Clock,
+        tone: 'danger',
+      },
+    ];
+
+    if (supportsErrorsFilter) {
+      list.push({
+        key: 'withErrors',
+        label: 'С ошибками',
+        active: filters.withErrors,
+        count: counts?.with_errors,
+        icon: AlertTriangle,
+        tone: 'danger',
+      });
+    }
+
+    return list;
+  }, [filters.onlyMine, filters.overdue, filters.withErrors, counts, supportsErrorsFilter]);
 
   return (
     <div className="hub-page">
       <div className="hub-content">
         <HubHeader
           title={config.title}
-          hideCompleted={hideCompleted}
-          onHideCompletedChange={toggleHideCompleted}
           onCreate={hideCreateButton ? null : () => setShowCreateModal(true)}
           onBack={handleBack}
           isConnected={sse?.isConnected}
@@ -175,11 +223,36 @@ function HubPage({ config, hideCreateButton = false, customHeaderButton = null }
           customButton={customHeaderButton}
         />
 
+        <HubFilterBar
+          statusTabs={statusTabs}
+          activeStatus={filters.status}
+          onStatusChange={(value) => setFilter('status', value)}
+          quickFilters={quickFilters}
+          onToggleQuickFilter={toggleFilter}
+          hasActiveFilters={hasActiveFilters}
+          onReset={resetFilters}
+        />
+
         {loading && tasks.length === 0 ? (
           <p>Загрузка...</p>
         ) : tasks.length === 0 ? (
           <div className="hub-empty-state">
-            {hideCompleted ? 'Все задачи выполнены 🎉' : 'Нет задач'}
+            <p className="hub-empty-title">
+              {searchQuery || hasActiveFilters
+                ? 'По выбранным фильтрам задач не найдено'
+                : filters.status === 'active'
+                  ? 'Все задачи выполнены 🎉'
+                  : 'Нет задач'}
+            </p>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="hub-empty-reset-btn"
+                onClick={resetFilters}
+              >
+                Сбросить фильтры
+              </button>
+            )}
           </div>
         ) : (
           <>

@@ -13,12 +13,16 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 16px;
-  margin-bottom: 28px;
+  margin-bottom: 16px;
   padding: 16px 20px;
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: 14px;
   box-shadow: var(--shadow-xs);
+}
+
+.personal-tasks-filter-bar {
+  margin-bottom: 22px;
 }
 
 .personal-tasks-header h1 {
@@ -33,20 +37,6 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-}
-
-.personal-tasks-filter {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.personal-tasks-filter input[type="checkbox"] {
-  cursor: pointer;
-  accent-color: var(--primary);
 }
 
 .personal-tasks-btn-create {
@@ -111,6 +101,25 @@
 .personal-tasks-empty-hint {
   font-size: 14px !important;
   color: var(--text-muted) !important;
+}
+
+.personal-tasks-empty-reset {
+  margin-top: 12px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.personal-tasks-empty-reset:hover {
+  background: var(--bg-muted);
+  border-color: var(--border-strong);
 }
 
 .personal-tasks-grid {

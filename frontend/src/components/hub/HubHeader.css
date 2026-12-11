@@ -54,28 +54,6 @@
   justify-content: flex-end;
 }
 
-.hub-filter-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-subtle);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.hub-filter-checkbox input {
-  accent-color: var(--primary);
-  width: 15px;
-  height: 15px;
-}
-
 .hub-btn-create {
   display: inline-flex;
   align-items: center;

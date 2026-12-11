@@ -42,11 +42,15 @@ function App() {
   const location = useLocation();
   const { 
     openModal, 
+    task,
     taskType, 
+    updateTask,
     isTaskFormOpen, 
+    editingTask,
     closeTaskForm, 
     taskFormCallback,
     isNewsFormOpen,
+    editingNews,
     closeNewsForm,
     newsFormCallback,
   } = useModal();
@@ -55,23 +59,23 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const taskId = params.get('task_id');
-    const taskType = params.get('type') || 'task'; // personal_task или task
+    const urlTaskType = params.get('type') || 'task'; // personal_task или task
     
     if (taskId) {
       // Очищаем URL от параметра
       window.history.replaceState({}, '', window.location.pathname);
       
       // Определяем API в зависимости от типа
-      const apiUrl = taskType === 'personal_task' 
+      const apiUrl = urlTaskType === 'personal_task' 
         ? `/api/personal-tasks/${taskId}`
         : `/api/tasks/${taskId}`;
       
       // Загружаем задачу и открываем модалку
       fetch(apiUrl, { credentials: 'include' })
         .then(r => r.json())
-        .then(task => {
-          const modalType = taskType === 'personal_task' ? 'personal_task' : (task.type || 'arrival');
-          openModal(task, modalType);
+        .then(loadedTask => {
+          const modalType = urlTaskType === 'personal_task' ? 'personal_task' : (loadedTask.type || 'arrival');
+          openModal(loadedTask, modalType);
         })
         .catch(err => console.error('Ошибка загрузки задачи из push:', err));
     }
@@ -89,9 +93,9 @@ function App() {
             : `/api/tasks/${task_id}`;
           
           const response = await fetch(apiUrl, { credentials: 'include' });
-          const task = await response.json();
-          const modalType = task_type === 'personal_task' ? 'personal_task' : (task.type || 'arrival');
-          openModal(task, modalType);
+          const loadedTask = await response.json();
+          const modalType = task_type === 'personal_task' ? 'personal_task' : (loadedTask.type || 'arrival');
+          openModal(loadedTask, modalType);
         } catch (err) {
           console.error('Ошибка открытия задачи из push:', err);
         }
@@ -102,13 +106,17 @@ function App() {
     return () => window.removeEventListener('open-task-from-push', handleOpenTask);
   }, [openModal]);
 
-  // Обработчик создания личной задачи из глобальной формы
-  const handleCreatePersonalTask = async (values, files) => {
+  // Обработчик создания/редактирования личной задачи из глобальной формы
+  const handleSubmitPersonalTask = async (values, files) => {
     if (!user?.name) return;
     
     try {
-      const response = await fetch('/api/personal-tasks', {
-        method: 'POST',
+      const isEdit = Boolean(editingTask?.id);
+      const url = isEdit ? `/api/personal-tasks/${editingTask.id}` : '/api/personal-tasks';
+      const method = isEdit ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method,
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -125,38 +133,48 @@ function App() {
       });
       const data = await response.json();
       if (data.success) {
+        if (isEdit && data.task && taskType === 'personal_task' && task?.id === editingTask.id) {
+          updateTask(data.task);
+        }
         closeTaskForm();
-        // Если есть callback — вызываем
-        if (taskFormCallback) taskFormCallback();
+        if (taskFormCallback) taskFormCallback(data.task);
       } else {
-        alert(data.message || 'Ошибка при создании задачи');
+        alert(data.message || (isEdit ? 'Ошибка при сохранении задачи' : 'Ошибка при создании задачи'));
       }
     } catch (err) {
-      console.error('Ошибка создания задачи:', err);
-      alert('Ошибка при создании задачи');
+      console.error('Ошибка сохранения задачи:', err);
+      alert('Ошибка при сохранении задачи');
     }
   };
 
-  const handleCreateNews = async (values) => {
+  // Обработчик создания/редактирования новости из глобальной формы
+  const handleSubmitNews = async (values) => {
     if (!user?.name) return;
     
     try {
-      const response = await fetch('/api/calendar/news', {
-        method: 'POST',
+      const isEdit = Boolean(editingNews?.id);
+      const url = isEdit ? `/api/calendar/news/${editingNews.id}` : '/api/calendar/news';
+      const method = isEdit ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method,
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
       });
       const data = await response.json();
       if (data.success) {
+        if (isEdit && data.news && (taskType === 'news' || task?.type === 'news') && task?.id === editingNews.id) {
+          updateTask({ ...task, ...data.news });
+        }
         closeNewsForm();
-        if (newsFormCallback) newsFormCallback();
+        if (newsFormCallback) newsFormCallback(data.news);
       } else {
-        alert(data.message || 'Ошибка при создании новости');
+        alert(data.message || (isEdit ? 'Ошибка при сохранении новости' : 'Ошибка при создании новости'));
       }
     } catch (err) {
-      console.error('Ошибка создания новости:', err);
-      alert('Ошибка при создании новости');
+      console.error('Ошибка сохранения новости:', err);
+      alert('Ошибка при сохранении новости');
     }
   };
 
@@ -223,20 +241,22 @@ function App() {
       </Routes>
       {taskType === 'personal_task' ? <PersonalTaskModal /> : <TaskModal />}
       
-      {/* Глобальная форма создания личной задачи */}
+      {/* Глобальная форма создания/редактирования личной задачи */}
       <PersonalTaskFormModal
         isOpen={isTaskFormOpen}
         onClose={closeTaskForm}
-        onSubmit={handleCreatePersonalTask}
+        onSubmit={handleSubmitPersonalTask}
         currentUser={user}
+        initialTask={editingTask}
       />
 
-      {/* Глобальная форма создания новости */}
+      {/* Глобальная форма создания/редактирования новости */}
       <NewsFormModal
         isOpen={isNewsFormOpen}
         onClose={closeNewsForm}
-        onSubmit={handleCreateNews}
+        onSubmit={handleSubmitNews}
         currentUser={user}
+        initialNews={editingNews}
       />
 
       <OfflineIndicator />

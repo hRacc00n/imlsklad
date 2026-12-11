@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useModal } from '../contexts/ModalContext';
-import ReactMarkdown from 'react-markdown';
+import FormattedText from '../components/common/FormattedText';
 import NewsFormModal from '../components/news/NewsFormModal';
 import './NewsHub.css';
 
@@ -12,16 +12,17 @@ function NewsHub() {
   const { openModal } = useModal();
   const [news, setNews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showFormModal, setShowFormModal] = useState(false);
+  const [editingNews, setEditingNews] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isAdmin = user?.role === 'admin';
 
   const loadNews = async () => {
     try {
-      const response = await fetch('/api/calendar/news');
+      const response = await fetch('/api/calendar/news', { credentials: 'include' });
       const data = await response.json();
-      setNews(data);
+      setNews(Array.isArray(data) ? data : []);
       setLoading(false);
     } catch (err) {
       console.error('Ошибка загрузки новостей:', err);
@@ -38,6 +39,7 @@ function NewsHub() {
       const data = event.detail;
       if (
         data?.type === 'news_created' ||
+        data?.type === 'news_updated' ||
         data?.type === 'news_hidden' ||
         data?.type === 'news_deleted'
       ) {
@@ -51,23 +53,42 @@ function NewsHub() {
 
   const handleBack = () => navigate('/');
 
-  const handleCreate = async (values) => {
+  const handleOpenCreate = () => {
+    setEditingNews(null);
+    setShowFormModal(true);
+  };
+
+  const handleOpenEdit = (e, newsItem) => {
+    e.stopPropagation();
+    if (!isAdmin && newsItem.author !== user?.name) return;
+    setEditingNews(newsItem);
+    setShowFormModal(true);
+  };
+
+  const handleSaveNews = async (values) => {
     setIsSubmitting(true);
     try {
-      const response = await fetch('/api/calendar/news', {
-        method: 'POST',
+      const isEdit = Boolean(editingNews?.id);
+      const url = isEdit ? `/api/calendar/news/${editingNews.id}` : '/api/calendar/news';
+      const method = isEdit ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method,
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
       });
       const data = await response.json();
       if (data.success) {
-        setShowCreateModal(false);
+        setShowFormModal(false);
+        setEditingNews(null);
         loadNews();
       } else {
-        alert(data.message || 'Ошибка при создании новости');
+        alert(data.message || (isEdit ? 'Ошибка при сохранении новости' : 'Ошибка при создании новости'));
       }
     } catch (err) {
-      alert('Ошибка при создании новости');
+      console.error('Ошибка сохранения новости:', err);
+      alert('Ошибка при сохранении новости');
     } finally {
       setIsSubmitting(false);
     }
@@ -79,6 +100,7 @@ function NewsHub() {
     try {
       const response = await fetch(`/api/calendar/news/${newsId}/hide`, {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           author: user?.name,
@@ -101,6 +123,7 @@ function NewsHub() {
     try {
       const response = await fetch(`/api/calendar/news/${newsItem.id}`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ author: user?.name }),
       });
@@ -120,6 +143,7 @@ function NewsHub() {
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return String(dateStr);
     return date.toLocaleDateString('ru-RU', {
       day: '2-digit',
       month: '2-digit',
@@ -141,7 +165,7 @@ function NewsHub() {
       <div className="news-hub-header">
         <h1>📰 Новости</h1>
         <div className="news-hub-actions">
-          <button className="news-hub-btn-create" onClick={() => setShowCreateModal(true)}>
+          <button className="news-hub-btn-create" onClick={handleOpenCreate}>
             ➕ Создать новость
           </button>
           <button className="news-hub-btn-back" onClick={handleBack}>
@@ -160,8 +184,8 @@ function NewsHub() {
       ) : (
         <div className="news-hub-grid">
           {news.map(item => (
-            <div 
-              key={item.id} 
+            <div
+              key={item.id}
               className={`news-card ${item.is_hidden ? 'news-card-hidden' : ''}`}
               onClick={() => handleNewsClick(item)}
             >
@@ -187,14 +211,18 @@ function NewsHub() {
               </div>
 
               <div className="news-card-content">
-                {item.content.length > 200 ? (
-                  <ReactMarkdown>{item.content.slice(0, 200) + '...'}</ReactMarkdown>
-                ) : (
-                  <ReactMarkdown>{item.content}</ReactMarkdown>
-                )}
+                <FormattedText text={item.content} compact maxLength={220} />
               </div>
 
               <div className="news-card-actions">
+                {(isAdmin || item.author === user?.name) && (
+                  <button
+                    className="news-card-btn-edit"
+                    onClick={(e) => handleOpenEdit(e, item)}
+                  >
+                    ✏️ Редактировать
+                  </button>
+                )}
                 {isAdmin && (
                   <button
                     className="news-card-btn-hide"
@@ -217,13 +245,17 @@ function NewsHub() {
         </div>
       )}
 
-      {/* Модалка создания новости */}
+      {/* Модалка создания/редактирования новости */}
       <NewsFormModal
-        isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        onSubmit={handleCreate}
+        isOpen={showFormModal}
+        onClose={() => {
+          setShowFormModal(false);
+          setEditingNews(null);
+        }}
+        onSubmit={handleSaveNews}
         currentUser={user}
         isSubmitting={isSubmitting}
+        initialNews={editingNews}
       />
     </div>
   );

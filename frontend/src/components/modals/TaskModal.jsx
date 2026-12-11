@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useModal } from '../../contexts/ModalContext';
 import { useAuth } from '../../contexts/AuthContext';
-import ReactMarkdown from 'react-markdown';
+import FormattedText from '../common/FormattedText';
 import ActionButton from '../common/ActionButton';
 import ModalCloseButton from '../common/ModalCloseButton';
 import ImageGallery from '../common/ImageGallery';
@@ -15,7 +15,7 @@ import FileList from '../common/FileList';
 import ItemsTable from '../common/ItemsTable';
 
 function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
-  const { isOpen, task, taskType, actions, closeModal, updateTask } = useModal();
+  const { isOpen, task, taskType, actions, closeModal, updateTask, openNewsForm } = useModal();
   const { user } = useAuth();
   const modalRef = useRef(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -414,7 +414,7 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
           <div className="modal-field">
             <label>📄 Текст новости</label>
             <div className="modal-comment-box">
-              <ReactMarkdown>{task?.content || '—'}</ReactMarkdown>
+              {task?.content ? <FormattedText text={task.content} /> : '—'}
             </div>
           </div>
         </>
@@ -435,7 +435,9 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
           </div>
           <div className="modal-field">
             <label>Комментарий</label>
-            <div className="modal-comment-box">{task?.comment || '—'}</div>
+            <div className="modal-comment-box">
+              {task?.comment ? <FormattedText text={task.comment} compact /> : '—'}
+            </div>
           </div>
           <div className="modal-field">
             <label>Фотографии</label>
@@ -484,7 +486,9 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
           )}
           <div className="modal-field">
             <label>Комментарий</label>
-            <div className="modal-comment-box">{task?.comment || '—'}</div>
+            <div className="modal-comment-box">
+              {task?.comment ? <FormattedText text={task.comment} compact /> : '—'}
+            </div>
           </div>
           <div className="modal-field">
             <label>Товары</label>
@@ -717,7 +721,9 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
           </div>
           <div className="modal-field">
             <label>Комментарий</label>
-            <div className="modal-comment-box">{task.comment || '—'}</div>
+            <div className="modal-comment-box">
+              {task.comment ? <FormattedText text={task.comment} compact /> : '—'}
+            </div>
           </div>
           <div className="modal-field">
             <label>Вложения</label>
@@ -761,7 +767,9 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
                   rows={4}
                 />
               ) : (
-                <div className="modal-comment-box">{task.comment || '—'}</div>
+                <div className="modal-comment-box">
+                  {task.comment ? <FormattedText text={task.comment} compact /> : '—'}
+                </div>
               )}
             </div>
             <div className="modal-field">
@@ -872,9 +880,28 @@ function TaskModal({ onPhotoUploadStart, onPhotoUploadComplete }) {
                 <span className="status-completed-modal">✅ Задача завершена</span>
               )}
 
-              {/* Кнопка редактирования (доступна только для поступлений) */}
+              {/* Кнопка редактирования (для поступлений и новостей) */}
               {taskType === 'arrival' && actions?.onEdit && (user?.role === 'admin' || user?.name === task?.author) ? (
                 <ActionButton variant="outline" size="large" onClick={enableEditing}>
+                  ✏️ Редактировать
+                </ActionButton>
+              ) : null}
+
+              {isNewsItem && (user?.role === 'admin' || user?.name === task?.author) ? (
+                <ActionButton
+                  variant="outline"
+                  size="large"
+                  onClick={() =>
+                    openNewsForm((updatedNews) => {
+                      if (updatedNews) {
+                        updateTask({ ...task, ...updatedNews });
+                        window.dispatchEvent(new CustomEvent('sse-message', {
+                          detail: { type: 'news_updated', news_id: updatedNews.id, news: updatedNews }
+                        }));
+                      }
+                    }, task)
+                  }
+                >
                   ✏️ Редактировать
                 </ActionButton>
               ) : null}

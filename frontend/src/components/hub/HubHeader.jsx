@@ -4,8 +4,6 @@ import './HubHeader.css';
 
 function HubHeader({
   title,
-  hideCompleted,
-  onHideCompletedChange,
   onCreate,
   onBack,
   isConnected,
@@ -31,14 +29,6 @@ function HubHeader({
 
       <div className="hub-actions">
         <SearchBar onSearch={onSearch} placeholder={searchPlaceholder} />
-        <label className="hub-filter-checkbox">
-          <input
-            type="checkbox"
-            checked={hideCompleted}
-            onChange={(e) => onHideCompletedChange(e.target.checked)}
-          />
-          <span>Скрыть выполненные</span>
-        </label>
         {onCreate && (
           <button type="button" className="hub-btn-create" onClick={onCreate}>
             <Plus size={16} />

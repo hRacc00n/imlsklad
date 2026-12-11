@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import ActionButton from '../common/ActionButton';
+import FormattedText from '../common/FormattedText';
+import RichTextEditor from '../common/RichTextEditor';
 import './CommentItem.css';
 
 function CommentItem({ comment, currentUser, onEdit, onDelete }) {
@@ -12,6 +14,7 @@ function CommentItem({ comment, currentUser, onEdit, onDelete }) {
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return String(dateStr);
     return date.toLocaleString('ru-RU', {
       day: '2-digit',
       month: '2-digit',
@@ -52,11 +55,13 @@ function CommentItem({ comment, currentUser, onEdit, onDelete }) {
 
       {isEditing ? (
         <div className="comment-edit">
-          <textarea
-            className="comment-edit-input"
+          <RichTextEditor
             value={editText}
-            onChange={(e) => setEditText(e.target.value)}
-            rows={2}
+            onChange={setEditText}
+            placeholder="Редактировать комментарий... Enter — перенос строки"
+            rows={3}
+            compact
+            onSubmitShortcut={handleSaveEdit}
           />
           <div className="comment-edit-actions">
             <ActionButton variant="outline" size="small" onClick={handleCancelEdit}>
@@ -68,12 +73,21 @@ function CommentItem({ comment, currentUser, onEdit, onDelete }) {
           </div>
         </div>
       ) : (
-        <div className="comment-text">{comment.text}</div>
+        <div className="comment-text">
+          <FormattedText text={comment.text} compact />
+        </div>
       )}
 
       {isAuthor && !isEditing && (
         <div className="comment-actions">
-          <button className="comment-action-btn" onClick={() => setIsEditing(true)}>
+          <button
+            className="comment-action-btn"
+            onClick={() => {
+              setEditText(comment.text || '');
+              setIsEditing(true);
+            }}
+            title="Редактировать"
+          >
             ✏️
           </button>
           <button
@@ -83,6 +97,7 @@ function CommentItem({ comment, currentUser, onEdit, onDelete }) {
                 onDelete && onDelete(comment.id);
               }
             }}
+            title="Удалить"
           >
             🗑️
           </button>

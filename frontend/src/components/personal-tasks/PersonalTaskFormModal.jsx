@@ -1,45 +1,107 @@
 import { useState, useEffect } from 'react';
-import PhotoUploader from '../common/PhotoUploader';
 import FileUploader from '../common/FileUploader';
+import RichTextEditor from '../common/RichTextEditor';
 import './PersonalTaskFormModal.css';
 
-function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmitting = false }) {
+function toDateTimeLocal(dateStr) {
+  if (!dateStr) return '';
+  const str = String(dateStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) {
+    return str.slice(0, 16);
+  }
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(str)) {
+    return str.slice(0, 16).replace(' ', 'T');
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return `${str}T18:00`;
+  }
+  // Формат DD.MM.YYYY HH:MM или DD.MM.YYYY
+  const ruMatch = str.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+  if (ruMatch) {
+    const [, dd, mm, yyyy, hh = '18', min = '00'] = ruMatch;
+    return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+  }
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  const h = String(parsed.getHours()).padStart(2, '0');
+  const mi = String(parsed.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${d}T${h}:${mi}`;
+}
+
+function PersonalTaskFormModal({
+  isOpen,
+  onClose,
+  onSubmit,
+  currentUser,
+  isSubmitting = false,
+  initialTask = null,
+}) {
+  const isEditMode = Boolean(initialTask?.id);
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [assignedTo, setAssignedTo] = useState([]);
   const [items, setItems] = useState([]);
   const [newItem, setNewItem] = useState('');
-  const [files, setFiles] = useState([]);
+  const [existingFiles, setExistingFiles] = useState([]);
+  const [newFiles, setNewFiles] = useState([]);
   const [users, setUsers] = useState([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [dueDate, setDueDate] = useState('');
   const [showOnlyOnDay, setShowOnlyOnDay] = useState(false);
   const [priority, setPriority] = useState('medium');
-  const [showHelp, setShowHelp] = useState(false);
+  const [error, setError] = useState('');
 
-  // Загрузка списка пользователей
   useEffect(() => {
     if (isOpen) {
       loadUsers();
-      // Сброс формы при открытии
-      setTitle('');
-      setDescription('');
-      setAssignedTo([]);
-      setItems([]);
+      setError('');
       setNewItem('');
-      setFiles([]);
-      setDueDate('');
-      setShowOnlyOnDay(false);
-      setPriority('medium');
+      setNewFiles([]);
+
+      if (initialTask?.id) {
+        setTitle(initialTask.title || '');
+        setDescription(initialTask.description || '');
+        setAssignedTo(Array.isArray(initialTask.assigned_to) ? initialTask.assigned_to : []);
+        setItems(
+          Array.isArray(initialTask.items)
+            ? initialTask.items.map((item) =>
+                typeof item === 'string'
+                  ? { text: item, is_completed: false }
+                  : {
+                      id: item.id,
+                      text: item.text || '',
+                      is_completed: Boolean(item.is_completed),
+                    }
+              )
+            : []
+        );
+        setExistingFiles(Array.isArray(initialTask.files) ? initialTask.files : []);
+        setDueDate(toDateTimeLocal(initialTask.due_date));
+        setShowOnlyOnDay(Boolean(initialTask.show_only_on_day));
+        setPriority(initialTask.priority || 'medium');
+      } else {
+        setTitle('');
+        setDescription('');
+        setAssignedTo([]);
+        setItems([]);
+        setExistingFiles([]);
+        setDueDate('');
+        setShowOnlyOnDay(false);
+        setPriority('medium');
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, initialTask]);
 
   const loadUsers = async () => {
     setLoadingUsers(true);
     try {
       const response = await fetch('/api/users', { credentials: 'include' });
       const data = await response.json();
-      setUsers(data);
+      setUsers(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Ошибка загрузки пользователей:', err);
     } finally {
@@ -51,7 +113,7 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
 
   const handleAddItem = () => {
     if (newItem.trim()) {
-      setItems([...items, newItem.trim()]);
+      setItems([...items, { text: newItem.trim(), is_completed: false }]);
       setNewItem('');
     }
   };
@@ -60,7 +122,7 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
     setItems(items.filter((_, i) => i !== index));
   };
 
-  const handleKeyDown = (e) => {
+  const handleItemKeyDown = (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       handleAddItem();
@@ -69,28 +131,54 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
 
   const handleUserToggle = (userName) => {
     if (assignedTo.includes(userName)) {
-      setAssignedTo(assignedTo.filter(u => u !== userName));
+      setAssignedTo(assignedTo.filter((u) => u !== userName));
     } else {
       setAssignedTo([...assignedTo, userName]);
     }
   };
 
+  const allFiles = [...existingFiles, ...newFiles];
+
+  const handleRemoveFile = (isExisting, index) => {
+    if (isExisting) {
+      setExistingFiles((prev) => prev.filter((_, i) => i !== index));
+    } else {
+      setNewFiles((prev) => prev.filter((_, i) => i !== index));
+    }
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    console.log('Файлы при отправке:', files);
+    setError('');
     if (!title.trim()) {
-      alert('Введите название задачи');
+      setError('Введите название задачи');
       return;
     }
-    onSubmit({
-      title: title.trim(),
-      description: description.trim(),
-      assigned_to: assignedTo,
-      items: items,
-      due_date: dueDate || null,
-      show_only_on_day: showOnlyOnDay,
-      priority: priority,
-    }, files);
+
+    const preparedItems = isEditMode
+      ? items
+          .filter((item) => item.text && item.text.trim())
+          .map((item) =>
+            item.id !== undefined
+              ? { id: item.id, text: item.text.trim() }
+              : { text: item.text.trim() }
+          )
+      : items
+          .map((item) => (typeof item === 'string' ? item.trim() : item.text.trim()))
+          .filter(Boolean);
+
+    onSubmit(
+      {
+        title: title.trim(),
+        description: description.trim(),
+        assigned_to: assignedTo,
+        items: preparedItems,
+        due_date: dueDate || null,
+        show_only_on_day: showOnlyOnDay,
+        priority: priority,
+      },
+      allFiles
+    );
   };
 
   return (
@@ -98,7 +186,7 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
       <div className="personal-task-form-content" onClick={(e) => e.stopPropagation()}>
         <button className="personal-task-form-close" onClick={onClose}>✕</button>
 
-        <h2>📋 Создать задачу</h2>
+        <h2>{isEditMode ? '✏️ Редактировать задачу' : '📋 Создать задачу'}</h2>
 
         <form onSubmit={handleSubmit}>
           <div className="personal-task-form-field">
@@ -114,33 +202,12 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
           </div>
 
           <div className="personal-task-form-field">
-            <label>
-              Описание
-              <button
-                type="button"
-                className="personal-task-help-btn"
-                onClick={() => setShowHelp(!showHelp)}
-              >
-                ?
-              </button>
-            </label>
-            {showHelp && (
-              <div className="personal-task-help-box">
-                <p><strong>Markdown — простой язык разметки:</strong></p>
-                <ul>
-                  <li><code>**жирный текст**</code> → <strong>жирный текст</strong></li>
-                  <li><code>*курсив*</code> → <em>курсив</em></li>
-                  <li><code># Заголовок</code> → заголовок</li>
-                  <li><code>- пункт списка</code> → список</li>
-                  <li>Пустые строки создают новые абзацы</li>
-                </ul>
-              </div>
-            )}
-            <textarea
+            <label>Описание</label>
+            <RichTextEditor
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Введите описание (поддерживается Markdown)"
-              rows={3}
+              onChange={setDescription}
+              placeholder="Опишите задачу... Enter — перенос строки"
+              rows={4}
               disabled={isSubmitting}
             />
           </div>
@@ -176,7 +243,7 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
                 type="text"
                 value={newItem}
                 onChange={(e) => setNewItem(e.target.value)}
-                onKeyDown={handleKeyDown}
+                onKeyDown={handleItemKeyDown}
                 placeholder="Введите подпункт и нажмите Enter"
                 disabled={isSubmitting}
               />
@@ -191,12 +258,13 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
             {items.length > 0 && (
               <div className="personal-task-items-list">
                 {items.map((item, index) => (
-                  <div key={index} className="personal-task-item-tag">
-                    <span>☐ {item}</span>
+                  <div key={item.id ?? `new-${index}`} className="personal-task-item-tag">
+                    <span>{item.is_completed ? '☑️' : '☐'} {item.text}</span>
                     <button
                       type="button"
                       onClick={() => handleRemoveItem(index)}
                       disabled={isSubmitting}
+                      title="Удалить подпункт"
                     >
                       ✕
                     </button>
@@ -209,30 +277,46 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
           <div className="personal-task-form-field">
             <label>Файлы</label>
             <FileUploader
-              onFilesChange={setFiles}
+              onFilesChange={setNewFiles}
               existingFiles={[]}
             />
           </div>
 
-          {/* Отображение выбранных файлов */}
-          {files.length > 0 && (
+          {allFiles.length > 0 && (
             <div className="personal-task-form-files-preview">
-              <label>Выбранные файлы:</label>
+              <label>Прикреплённые файлы:</label>
               <div className="personal-task-form-files-list">
-                {files.map((file, index) => (
-                  <div key={index} className="personal-task-form-file-item">
+                {existingFiles.map((file, index) => (
+                  <div key={`existing-${index}`} className="personal-task-form-file-item">
                     <span className="file-icon">📎</span>
                     <span className="file-name">{file.name}</span>
-                    <span className="file-size">
-                      {(file.size / 1024).toFixed(1)} KB
-                    </span>
+                    {file.size ? (
+                      <span className="file-size">{(file.size / 1024).toFixed(1)} KB</span>
+                    ) : null}
                     <button
                       type="button"
                       className="file-remove-btn"
-                      onClick={() => {
-                        const newFiles = files.filter((_, i) => i !== index);
-                        setFiles(newFiles);
-                      }}
+                      onClick={() => handleRemoveFile(true, index)}
+                      disabled={isSubmitting}
+                      title="Удалить файл"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                {newFiles.map((file, index) => (
+                  <div key={`new-file-${index}`} className="personal-task-form-file-item">
+                    <span className="file-icon">📎</span>
+                    <span className="file-name">{file.name}</span>
+                    {file.size ? (
+                      <span className="file-size">{(file.size / 1024).toFixed(1)} KB</span>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="file-remove-btn"
+                      onClick={() => handleRemoveFile(false, index)}
+                      disabled={isSubmitting}
+                      title="Удалить файл"
                     >
                       ✕
                     </button>
@@ -242,7 +326,6 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
             </div>
           )}
 
-          {/* НОВЫЕ ПОЛЯ: Срок выполнения */}
           <div className="personal-task-form-field">
             <label>Срок выполнения</label>
             <input
@@ -256,7 +339,6 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
             </small>
           </div>
 
-          {/* НОВЫЕ ПОЛЯ: Показывать только в день события */}
           <div className="personal-task-form-field personal-task-form-checkbox">
             <label>
               <input
@@ -272,7 +354,6 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
             </small>
           </div>
 
-          {/* НОВЫЕ ПОЛЯ: Приоритет */}
           <div className="personal-task-form-field">
             <label>Приоритет</label>
             <select
@@ -285,6 +366,8 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
               <option value="high">Высокий</option>
             </select>
           </div>
+
+          {error && <div className="news-form-error">{error}</div>}
 
           <div className="personal-task-form-actions">
             <button
@@ -300,7 +383,9 @@ function PersonalTaskFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmi
               className="personal-task-form-submit"
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Создание...' : '📋 Создать задачу'}
+              {isSubmitting
+                ? (isEditMode ? 'Сохранение...' : 'Создание...')
+                : (isEditMode ? '💾 Сохранить изменения' : '📋 Создать задачу')}
             </button>
           </div>
         </form>

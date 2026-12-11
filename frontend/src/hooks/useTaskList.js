@@ -1,5 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
+function createDefaultFilters(defaultStatus) {
+  return {
+    status: defaultStatus,
+    onlyMine: false,
+    overdue: false,
+    withErrors: false,
+  };
+}
+
 /**
  * Хук для управления списком задач (загрузка, пагинация, фильтрация)
  */
@@ -8,78 +17,109 @@ export function useTaskList(config = {}) {
     apiUrl = '/api/tasks',
     perPage = 10,
     hideCompletedByDefault = true,
-    storageKey = null,
-    searchFields = [], // поля для поиска
   } = config;
 
+  const defaultStatus = hideCompletedByDefault ? 'active' : 'all';
+
   const [tasks, setTasks] = useState([]);
+  const [counts, setCounts] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(null);
-  
+
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [hasNext, setHasNext] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
-  
-  const [hideCompleted, setHideCompleted] = useState(() => {
-    if (storageKey) {
-      const saved = localStorage.getItem(storageKey);
-      return saved !== null ? JSON.parse(saved) : hideCompletedByDefault;
-    }
-    return hideCompletedByDefault;
-  });
 
-  const isUpdatingRef = useRef(false);
+  const [filters, setFilters] = useState(() => createDefaultFilters(defaultStatus));
 
-  const loadTasks = useCallback(async (pageNum = 1, append = false) => {
-    if (isUpdatingRef.current) return;
-    isUpdatingRef.current = true;
+  const requestIdRef = useRef(0);
 
-    try {
-      if (append) {
-        setLoadingMore(true);
-      } else {
-        setLoading(true);
+  const loadTasks = useCallback(
+    async (pageNum = 1, append = false) => {
+      const requestId = ++requestIdRef.current;
+
+      try {
+        if (append) {
+          setLoadingMore(true);
+        } else {
+          setLoading(true);
+        }
+        setError(null);
+
+        const params = new URLSearchParams({
+          page: String(pageNum),
+          per_page: String(perPage),
+          status: filters.status,
+        });
+        if (filters.onlyMine) params.set('only_mine', 'true');
+        if (filters.overdue) params.set('overdue', 'true');
+        if (filters.withErrors) params.set('with_errors', 'true');
+        if (searchQuery) params.set('search', searchQuery);
+
+        const url = `${apiUrl}?${params.toString()}`;
+        const response = await fetch(url, { credentials: 'include' });
+        const data = await response.json();
+
+        if (requestId !== requestIdRef.current) return;
+
+        const items = Array.isArray(data.data) ? data.data : [];
+        if (append) {
+          setTasks((prev) => {
+            const seen = new Set(prev.map((item) => item.id));
+            const uniqueNew = items.filter((item) => !seen.has(item.id));
+            return [...prev, ...uniqueNew];
+          });
+        } else {
+          setTasks(items);
+        }
+
+        if (data.counts && typeof data.counts === 'object') {
+          setCounts(data.counts);
+        }
+
+        setTotalPages(data.pagination?.total_pages || 0);
+        setHasNext(data.pagination?.has_next || false);
+        setPage(pageNum);
+      } catch (err) {
+        if (requestId !== requestIdRef.current) return;
+        console.error('[useTaskList] Ошибка:', err);
+        setError(err.message);
+      } finally {
+        if (requestId === requestIdRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
-      setError(null);
+    },
+    [apiUrl, perPage, filters, searchQuery]
+  );
 
-      const url = `${apiUrl}?page=${pageNum}&per_page=${perPage}&hide_completed=${hideCompleted}&search=${encodeURIComponent(searchQuery)}`;
-      console.log('[useTaskList] Загрузка:', url);
-      
-      const response = await fetch(url);
-      const data = await response.json();
-
-      if (append) {
-        setTasks(prev => [...prev, ...data.data]);
-      } else {
-        setTasks(data.data);
-      }
-
-      setTotalPages(data.pagination?.total_pages || 0);
-      setHasNext(data.pagination?.has_next || false);
-      setPage(pageNum);
-
-    } catch (err) {
-      console.error('[useTaskList] Ошибка:', err);
-      setError(err.message);
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-      isUpdatingRef.current = false;
-    }
-  }, [apiUrl, perPage, hideCompleted, searchQuery]);
-
-  const toggleHideCompleted = useCallback((value) => {
-    console.log('[useTaskList] toggleHideCompleted:', value);
-    setHideCompleted(value);
-    if (storageKey) {
-      localStorage.setItem(storageKey, JSON.stringify(value));
-    }
+  const setFilter = useCallback((key, value) => {
+    setFilters((prev) => {
+      if (prev[key] === value) return prev;
+      return { ...prev, [key]: value };
+    });
     setPage(1);
-    // loadTasks вызовется автоматически через useEffect
-  }, [storageKey]);
+  }, []);
+
+  const toggleFilter = useCallback((key) => {
+    setFilters((prev) => ({ ...prev, [key]: !prev[key] }));
+    setPage(1);
+  }, []);
+
+  const resetFilters = useCallback(() => {
+    setFilters(createDefaultFilters(defaultStatus));
+    setPage(1);
+  }, [defaultStatus]);
+
+  const hasActiveFilters =
+    filters.status !== defaultStatus ||
+    filters.onlyMine ||
+    filters.overdue ||
+    filters.withErrors;
 
   const loadMore = useCallback(() => {
     if (!loadingMore && hasNext) {
@@ -94,13 +134,13 @@ export function useTaskList(config = {}) {
     loadTasks(1, false);
   }, [loadTasks]);
 
-  // Загрузка при изменении фильтра или первой загрузке
   useEffect(() => {
     loadTasks(1, false);
-  }, [hideCompleted]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadTasks]);
 
   return {
     tasks,
+    counts,
     loading,
     loadingMore,
     error,
@@ -109,8 +149,11 @@ export function useTaskList(config = {}) {
     hasNext,
     loadMore,
     refresh,
-    hideCompleted,
-    toggleHideCompleted,
+    filters,
+    setFilter,
+    toggleFilter,
+    resetFilters,
+    hasActiveFilters,
     searchQuery,
     setSearchQuery,
   };

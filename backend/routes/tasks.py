@@ -54,40 +54,128 @@ def _record_order_history(db, order_id, action, user=None, old_status=None, new_
         print(f"[History] Ошибка записи истории для задачи #{order_id}: {e}")
 
 
+def _normalize_order_status(raw_status):
+    if raw_status == 'Новая':
+        return 'new'
+    if raw_status == 'В работе':
+        return 'in_progress'
+    if raw_status == 'Завершена':
+        return 'completed'
+    return raw_status or 'new'
+
+
+def _apply_hub_filters(db, base_query, search_text_fn, support_errors=False):
+    page = max(1, request.args.get('page', 1, type=int))
+    per_page = min(100, max(1, request.args.get('per_page', 10, type=int)))
+    status_param = str(request.args.get('status', '') or '').strip().lower()
+    hide_completed = request.args.get('hide_completed', 'false').lower() == 'true'
+    only_mine = request.args.get('only_mine', 'false').lower() == 'true'
+    overdue_only = request.args.get('overdue', 'false').lower() == 'true'
+    with_errors = request.args.get('with_errors', 'false').lower() == 'true'
+    search = str(request.args.get('search', '') or '').strip()
+
+    if status_param not in ('active', 'new', 'in_progress', 'completed', 'all'):
+        status_param = 'active' if hide_completed else 'all'
+
+    current_user = get_current_user()
+    current_user_name = str((current_user or {}).get('name') or '').strip()
+
+    all_tasks = base_query.order_by(Order.created_at.desc()).all()
+
+    error_order_ids = set()
+    if support_errors and all_tasks:
+        all_error_ids = {r[0] for r in db.query(OrderError.order_id).distinct().all()}
+        error_order_ids = {t.id for t in all_tasks if t.id in all_error_ids}
+
+    counts = {
+        'all': len(all_tasks),
+        'active': 0,
+        'new': 0,
+        'in_progress': 0,
+        'completed': 0,
+        'mine': 0,
+        'overdue': 0,
+        'with_errors': len(error_order_ids) if support_errors else 0,
+    }
+
+    search_terms = search.split() if search else []
+    filtered = []
+
+    for task in all_tasks:
+        norm_status = _normalize_order_status(task.status)
+        is_completed = norm_status == 'completed'
+        is_overdue = (not is_completed) and is_order_from_previous_days(task)
+        is_mine = bool(current_user_name) and str(task.assigned_to or '').strip() == current_user_name
+        has_err = task.id in error_order_ids
+
+        if norm_status == 'new':
+            counts['new'] += 1
+            counts['active'] += 1
+        elif norm_status == 'in_progress':
+            counts['in_progress'] += 1
+            counts['active'] += 1
+        elif norm_status == 'completed':
+            counts['completed'] += 1
+        else:
+            counts['active'] += 1
+
+        if is_mine and not is_completed:
+            counts['mine'] += 1
+        if is_overdue:
+            counts['overdue'] += 1
+
+        if status_param == 'active' and is_completed:
+            continue
+        if status_param == 'new' and norm_status != 'new':
+            continue
+        if status_param == 'in_progress' and norm_status != 'in_progress':
+            continue
+        if status_param == 'completed' and norm_status != 'completed':
+            continue
+
+        if only_mine and not is_mine:
+            continue
+        if overdue_only and not is_overdue:
+            continue
+        if support_errors and with_errors and not has_err:
+            continue
+
+        if search_terms:
+            text = (search_text_fn(task) or '').lower()
+            if not all(term.lower() in text for term in search_terms):
+                continue
+
+        filtered.append(task)
+
+    total_count = len(filtered)
+    offset = (page - 1) * per_page
+    paged_tasks = filtered[offset:offset + per_page]
+
+    pagination = {
+        'page': page,
+        'per_page': per_page,
+        'total': total_count,
+        'total_pages': (total_count + per_page - 1) // per_page,
+        'has_next': page * per_page < total_count,
+        'has_previous': page > 1,
+    }
+
+    return paged_tasks, pagination, counts
+
+
 def register_tasks_routes(app):
     
     # ===== GET: Получить все задачи типа "arrival" =====
     @app.route('/api/tasks/arrivals', methods=['GET'])
     def get_arrivals():
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 10, type=int)
-        hide_completed = request.args.get('hide_completed', 'false').lower() == 'true'
-        search = request.args.get('search', '')
-        offset = (page - 1) * per_page
-        
         with get_db() as db:
             query = db.query(Order).filter(Order.type.in_(['arrival', 'receipt']))
-            
-            
-            # Поиск по полям (регистронезависимый через Python)
-            if search:
-                search_terms = search.strip().split()
-                all_tasks = query.order_by(Order.created_at.desc()).all()
-                
-                filtered_tasks = []
-                for task in all_tasks:
-                    text = f"{task.client or ''} {task.description or ''} {task.tracking or ''}".lower()
-                    match = all(term.lower() in text for term in search_terms)
-                    if match:
-                        filtered_tasks.append(task)
-                
-                total_count = len(filtered_tasks)
-                tasks = filtered_tasks[offset:offset + per_page]
-            else:
-                if hide_completed:
-                    query = query.filter(Order.status != 'completed')
-                total_count = query.count()
-                tasks = query.order_by(Order.created_at.desc()).offset(offset).limit(per_page).all()
+            tasks, pagination, counts = _apply_hub_filters(
+                db,
+                query,
+                lambda task: f"{task.client or ''} {task.description or ''} {task.tracking or ''} {task.assigned_to or ''}",
+                support_errors=False,
+            )
             
             # Формируем результат (как раньше)
             result = []
@@ -128,14 +216,8 @@ def register_tasks_routes(app):
             
             return jsonify({
                 'data': result,
-                'pagination': {
-                    'page': page,
-                    'per_page': per_page,
-                    'total': total_count,
-                    'total_pages': (total_count + per_page - 1) // per_page,
-                    'has_next': page * per_page < total_count,
-                    'has_previous': page > 1
-                }
+                'pagination': pagination,
+                'counts': counts,
             }), 200
     
     # ===== GET: Статистика по хабу =====
@@ -1015,43 +1097,24 @@ def register_tasks_routes(app):
     # ===== GET: Получить все задачи типа "invoices" =====
     @app.route('/api/tasks/invoices', methods=['GET'])
     def get_invoices():
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 10, type=int)
-        hide_completed = request.args.get('hide_completed', 'false').lower() == 'true'
-        search = request.args.get('search', '')
-        offset = (page - 1) * per_page
-        
         with get_db() as db:
             query = db.query(Order).filter(Order.type == 'invoices')
-            
-            # Поиск по полям (контрагент, номер счета, комментарий)
-            if search:
-                search_terms = search.strip().split()
-                all_tasks = query.order_by(Order.created_at.desc()).all()
-                
-                filtered_tasks = []
-                for task in all_tasks:
-                    # Получаем email_data
-                    email_data = {}
-                    if task.email_data:
-                        try:
-                            email_data = json.loads(task.email_data)
-                        except:
-                            pass
-                    
-                    # Собираем текст для поиска
-                    text = f"{email_data.get('supplier', '')} {email_data.get('title', '')} {task.description or ''}".lower()
-                    match = all(term.lower() in text for term in search_terms)
-                    if match:
-                        filtered_tasks.append(task)
-                
-                total_count = len(filtered_tasks)
-                tasks = filtered_tasks[offset:offset + per_page]
-            else:
-                if hide_completed:
-                    query = query.filter(Order.status != 'completed')
-                total_count = query.count()
-                tasks = query.order_by(Order.created_at.desc()).offset(offset).limit(per_page).all()
+
+            def invoice_search_text(task):
+                email_data = {}
+                if task.email_data:
+                    try:
+                        email_data = json.loads(task.email_data)
+                    except Exception:
+                        pass
+                return f"{email_data.get('supplier', '')} {email_data.get('title', '')} {task.description or ''} {task.assigned_to or ''}"
+
+            tasks, pagination, counts = _apply_hub_filters(
+                db,
+                query,
+                invoice_search_text,
+                support_errors=False,
+            )
             
             # Формируем результат
             result = []
@@ -1092,14 +1155,8 @@ def register_tasks_routes(app):
             
             return jsonify({
                 'data': result,
-                'pagination': {
-                    'page': page,
-                    'per_page': per_page,
-                    'total': total_count,
-                    'total_pages': (total_count + per_page - 1) // per_page,
-                    'has_next': page * per_page < total_count,
-                    'has_previous': page > 1
-                }
+                'pagination': pagination,
+                'counts': counts,
             }), 200
 
     # ===== GET: Статистика по хабу "Счета" =====
@@ -1123,41 +1180,24 @@ def register_tasks_routes(app):
     # ===== GET: Получить все задачи типа "regions" =====
     @app.route('/api/tasks/regions', methods=['GET'])
     def get_regions():
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 10, type=int)
-        hide_completed = request.args.get('hide_completed', 'false').lower() == 'true'
-        search = request.args.get('search', '')
-        offset = (page - 1) * per_page
-        
         with get_db() as db:
             query = db.query(Order).filter(Order.type == 'regions')
-            
-            # Поиск по полям (контрагент, номер заказа, комментарий)
-            if search:
-                search_terms = search.strip().split()
-                all_tasks = query.order_by(Order.created_at.desc()).all()
-                
-                filtered_tasks = []
-                for task in all_tasks:
-                    email_data = {}
-                    if task.email_data:
-                        try:
-                            email_data = json.loads(task.email_data)
-                        except:
-                            pass
-                    
-                    text = f"{email_data.get('contractor', '')} {email_data.get('order_number', '')} {task.description or ''}".lower()
-                    match = all(term.lower() in text for term in search_terms)
-                    if match:
-                        filtered_tasks.append(task)
-                
-                total_count = len(filtered_tasks)
-                tasks = filtered_tasks[offset:offset + per_page]
-            else:
-                if hide_completed:
-                    query = query.filter(Order.status != 'completed')
-                total_count = query.count()
-                tasks = query.order_by(Order.created_at.desc()).offset(offset).limit(per_page).all()
+
+            def region_search_text(task):
+                email_data = {}
+                if task.email_data:
+                    try:
+                        email_data = json.loads(task.email_data)
+                    except Exception:
+                        pass
+                return f"{email_data.get('contractor', '')} {email_data.get('order_number', '')} {task.description or ''} {task.assigned_to or ''}"
+
+            tasks, pagination, counts = _apply_hub_filters(
+                db,
+                query,
+                region_search_text,
+                support_errors=True,
+            )
             
             result = []
             for task in tasks:
@@ -1205,14 +1245,8 @@ def register_tasks_routes(app):
             
             return jsonify({
                 'data': result,
-                'pagination': {
-                    'page': page,
-                    'per_page': per_page,
-                    'total': total_count,
-                    'total_pages': (total_count + per_page - 1) // per_page,
-                    'has_next': page * per_page < total_count,
-                    'has_previous': page > 1
-                }
+                'pagination': pagination,
+                'counts': counts,
             }), 200
 
     # ===== GET: Статистика по хабу "Регионы" =====
@@ -1236,40 +1270,24 @@ def register_tasks_routes(app):
     # ===== GET: Получить все задачи типа "spb" =====
     @app.route('/api/tasks/spb', methods=['GET'])
     def get_spb():
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 10, type=int)
-        hide_completed = request.args.get('hide_completed', 'false').lower() == 'true'
-        search = request.args.get('search', '')
-        offset = (page - 1) * per_page
-        
         with get_db() as db:
             query = db.query(Order).filter(Order.type == 'spb')
-            
-            if search:
-                search_terms = search.strip().split()
-                all_tasks = query.order_by(Order.created_at.desc()).all()
-                
-                filtered_tasks = []
-                for task in all_tasks:
-                    email_data = {}
-                    if task.email_data:
-                        try:
-                            email_data = json.loads(task.email_data)
-                        except:
-                            pass
-                    
-                    text = f"{email_data.get('contractor', '')} {email_data.get('order_number', '')} {task.description or ''}".lower()
-                    match = all(term.lower() in text for term in search_terms)
-                    if match:
-                        filtered_tasks.append(task)
-                
-                total_count = len(filtered_tasks)
-                tasks = filtered_tasks[offset:offset + per_page]
-            else:
-                if hide_completed:
-                    query = query.filter(Order.status != 'completed')
-                total_count = query.count()
-                tasks = query.order_by(Order.created_at.desc()).offset(offset).limit(per_page).all()
+
+            def spb_search_text(task):
+                email_data = {}
+                if task.email_data:
+                    try:
+                        email_data = json.loads(task.email_data)
+                    except Exception:
+                        pass
+                return f"{email_data.get('contractor', '')} {email_data.get('order_number', '')} {task.description or ''} {task.assigned_to or ''}"
+
+            tasks, pagination, counts = _apply_hub_filters(
+                db,
+                query,
+                spb_search_text,
+                support_errors=True,
+            )
             
             result = []
             for task in tasks:
@@ -1316,14 +1334,8 @@ def register_tasks_routes(app):
             
             return jsonify({
                 'data': result,
-                'pagination': {
-                    'page': page,
-                    'per_page': per_page,
-                    'total': total_count,
-                    'total_pages': (total_count + per_page - 1) // per_page,
-                    'has_next': page * per_page < total_count,
-                    'has_previous': page > 1
-                }
+                'pagination': pagination,
+                'counts': counts,
             }), 200
 
     # ===== GET: Статистика по хабу "СПб" =====
@@ -1347,41 +1359,24 @@ def register_tasks_routes(app):
     # ===== GET: Получить все задачи типа "air_traffic" =====
     @app.route('/api/tasks/air_traffic', methods=['GET'])
     def get_air_traffic():
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 10, type=int)
-        hide_completed = request.args.get('hide_completed', 'false').lower() == 'true'
-        search = request.args.get('search', '')
-        offset = (page - 1) * per_page
-        
         with get_db() as db:
             query = db.query(Order).filter(Order.type == 'air_traffic')
-            
-            # Поиск по полям (AWB номер, город)
-            if search:
-                search_terms = search.strip().split()
-                all_tasks = query.order_by(Order.created_at.desc()).all()
-                
-                filtered_tasks = []
-                for task in all_tasks:
-                    email_data = {}
-                    if task.email_data:
-                        try:
-                            email_data = json.loads(task.email_data)
-                        except:
-                            pass
-                    
-                    text = f"{email_data.get('awb_number', '')} {email_data.get('city', '')}".lower()
-                    match = all(term.lower() in text for term in search_terms)
-                    if match:
-                        filtered_tasks.append(task)
-                
-                total_count = len(filtered_tasks)
-                tasks = filtered_tasks[offset:offset + per_page]
-            else:
-                if hide_completed:
-                    query = query.filter(Order.status != 'completed')
-                total_count = query.count()
-                tasks = query.order_by(Order.created_at.desc()).offset(offset).limit(per_page).all()
+
+            def air_traffic_search_text(task):
+                email_data = {}
+                if task.email_data:
+                    try:
+                        email_data = json.loads(task.email_data)
+                    except Exception:
+                        pass
+                return f"{email_data.get('awb_number', '')} {email_data.get('city', '')} {task.assigned_to or ''}"
+
+            tasks, pagination, counts = _apply_hub_filters(
+                db,
+                query,
+                air_traffic_search_text,
+                support_errors=False,
+            )
             
             result = []
             for task in tasks:
@@ -1423,14 +1418,8 @@ def register_tasks_routes(app):
             
             return jsonify({
                 'data': result,
-                'pagination': {
-                    'page': page,
-                    'per_page': per_page,
-                    'total': total_count,
-                    'total_pages': (total_count + per_page - 1) // per_page,
-                    'has_next': page * per_page < total_count,
-                    'has_previous': page > 1
-                }
+                'pagination': pagination,
+                'counts': counts,
             }), 200
 
     # ===== GET: Статистика по хабу "ЭйрТрафик" =====

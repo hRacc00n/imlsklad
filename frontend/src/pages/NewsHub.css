@@ -209,8 +209,25 @@
 .news-card-actions {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
   padding-top: 12px;
   border-top: 1px solid var(--border-color);
+}
+
+.news-card-btn-edit {
+  padding: 6px 14px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+
+.news-card-btn-edit:hover {
+  filter: brightness(0.95);
 }
 
 .news-card-btn-hide {
@@ -252,7 +269,7 @@
   bottom: 0;
   background: rgba(15, 23, 42, 0.62);
   backdrop-filter: blur(4px);
-  z-index: 1000;
+  z-index: 1100;
   display: flex;
   align-items: center;
   justify-content: center;

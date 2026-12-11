@@ -48,35 +48,79 @@ def register_personal_tasks_routes(app):
 
         page = max(1, request.args.get('page', 1, type=int))
         per_page = min(100, max(1, request.args.get('per_page', 10, type=int)))
+        status_param = str(request.args.get('status', '') or '').strip().lower()
         hide_completed = request.args.get('hide_completed', 'false').lower() == 'true'
         search = request.args.get('search', '')
         offset = (page - 1) * per_page
         filter_overdue = request.args.get('filter_overdue', 'false').lower() == 'true'
-        priority_filter = request.args.get('priority', '')
+        priority_filter = str(request.args.get('priority', '') or '').strip().lower()
+        assigned_to_me = request.args.get('assigned_to_me', 'false').lower() == 'true'
+        only_mine = request.args.get('only_mine', 'false').lower() == 'true'
+
+        if status_param not in ('active', 'completed', 'all'):
+            status_param = 'active' if hide_completed else 'all'
+
+        if priority_filter not in ('low', 'medium', 'high'):
+            priority_filter = ''
 
         with get_db() as db:
             all_tasks = db.query(PersonalTask).all()
-            filtered_tasks = [t for t in all_tasks if _is_task_participant(t, user_name)]
+            participant_tasks = [t for t in all_tasks if _is_task_participant(t, user_name)]
 
-            if search:
-                search_terms = search.strip().split()
-                filtered_tasks = [
-                    task for task in filtered_tasks
-                    if all(
-                        term.lower() in f"{task.title or ''} {task.description or ''}".lower()
-                        for term in search_terms
-                    )
-                ]
+            counts = {
+                'all': len(participant_tasks),
+                'active': 0,
+                'completed': 0,
+                'overdue': 0,
+                'high_priority': 0,
+                'assigned_to_me': 0,
+            }
 
-            # Фильтр по статусу (при поиске показываем и выполненные)
-            if hide_completed and not search.strip():
-                filtered_tasks = [t for t in filtered_tasks if t.status != 'completed']
+            filtered_tasks = []
+            search_terms = search.strip().split() if search and search.strip() else []
 
-            if filter_overdue:
-                filtered_tasks = [t for t in filtered_tasks if t.to_dict().get('is_overdue', False)]
+            for task in participant_tasks:
+                task_info = task.to_dict()
+                is_completed = task.status == 'completed'
+                is_overdue = (not is_completed) and bool(task_info.get('is_overdue', False))
+                assigned_list = task_info.get('assigned_to') or []
+                is_assigned_me = any(str(u or '').strip() == user_name for u in assigned_list)
+                is_author_me = str(task.author or '').strip() == user_name
 
-            if priority_filter:
-                filtered_tasks = [t for t in filtered_tasks if t.priority == priority_filter]
+                if is_completed:
+                    counts['completed'] += 1
+                else:
+                    counts['active'] += 1
+                    if is_overdue:
+                        counts['overdue'] += 1
+                    if task.priority == 'high':
+                        counts['high_priority'] += 1
+                    if is_assigned_me:
+                        counts['assigned_to_me'] += 1
+
+                if status_param == 'active' and is_completed:
+                    continue
+                if status_param == 'completed' and not is_completed:
+                    continue
+
+                if filter_overdue and not is_overdue:
+                    continue
+
+                if priority_filter and task.priority != priority_filter:
+                    continue
+
+                if assigned_to_me and not is_assigned_me:
+                    continue
+
+                if only_mine and not is_author_me:
+                    continue
+
+                if search_terms:
+                    text = f"{task.title or ''} {task.description or ''} {task.author or ''}".lower()
+                    if not all(term.lower() in text for term in search_terms):
+                        continue
+
+                filtered_tasks.append(task)
 
             filtered_tasks.sort(key=lambda x: x.created_at, reverse=True)
 
@@ -107,7 +151,8 @@ def register_personal_tasks_routes(app):
                     'total_pages': (total_count + per_page - 1) // per_page,
                     'has_next': page * per_page < total_count,
                     'has_previous': page > 1
-                }
+                },
+                'counts': counts,
             }), 200
 
     # ===== GET: Статистика по личным задачам =====
@@ -332,9 +377,14 @@ def register_personal_tasks_routes(app):
         description = data.get('description')
         assigned_to = data.get('assigned_to')
         files = data.get('files')
+        items_payload = data.get('items')
         due_date = data.get('due_date')
+        has_due_date_key = 'due_date' in data
         show_only_on_day = data.get('show_only_on_day')
         priority = data.get('priority')
+
+        upload_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'uploads', 'personal_tasks')
+        upload_dir_real = os.path.realpath(upload_dir)
 
         with get_db() as db:
             task = db.query(PersonalTask).filter(PersonalTask.id == task_id).first()
@@ -342,7 +392,7 @@ def register_personal_tasks_routes(app):
                 return jsonify({'success': False, 'message': 'Задача не найдена'}), 404
 
             if task.author != author and not is_current_user_admin():
-                return jsonify({'success': False, 'message': 'Только автор может редактировать задачу'}), 403
+                return jsonify({'success': False, 'message': 'Только автор или администратор может редактировать задачу'}), 403
 
             prev_assigned = set()
             if task.assigned_to:
@@ -354,35 +404,161 @@ def register_personal_tasks_routes(app):
             newly_assigned = []
 
             if title is not None:
-                task.title = str(title).strip()
+                cleaned_title = str(title).strip()
+                if not cleaned_title:
+                    return jsonify({'success': False, 'message': 'Укажите название задачи'}), 400
+                task.title = cleaned_title
+
             if description is not None:
-                task.description = str(description).strip()
+                task.description = str(description)
+
             if assigned_to is not None:
                 cleaned_assigned = [str(u).strip() for u in (assigned_to if isinstance(assigned_to, list) else []) if str(u or '').strip()]
                 if not cleaned_assigned:
                     cleaned_assigned = [task.author]
                 newly_assigned = [u for u in cleaned_assigned if u not in prev_assigned]
                 task.assigned_to = json.dumps(cleaned_assigned, ensure_ascii=False)
-            if due_date is not None:
+
+            if has_due_date_key:
                 due_date_parsed = None
                 if due_date:
                     try:
-                        due_date_parsed = datetime.fromisoformat(due_date.replace('T', ' '))
+                        due_date_parsed = datetime.fromisoformat(str(due_date).replace('T', ' '))
                     except Exception:
                         try:
-                            due_date_parsed = datetime.strptime(due_date, '%Y-%m-%d %H:%M')
+                            due_date_parsed = datetime.strptime(str(due_date), '%Y-%m-%d %H:%M')
                         except Exception:
-                            pass
+                            return jsonify({'success': False, 'message': 'Неверный формат даты срока'}), 400
                 task.due_date = due_date_parsed
 
             if show_only_on_day is not None:
                 task.show_only_on_day = bool(show_only_on_day)
 
             if priority is not None:
+                if priority not in ('low', 'medium', 'high'):
+                    return jsonify({'success': False, 'message': 'Некорректный приоритет'}), 400
                 task.priority = priority
 
+            removed_file_paths = []
             if files is not None and isinstance(files, list):
-                task.files = json.dumps(files, ensure_ascii=False) if files else None
+                existing_files = []
+                if task.files:
+                    try:
+                        existing_files = json.loads(task.files)
+                    except Exception:
+                        existing_files = []
+                existing_by_path = {
+                    f.get('path'): f
+                    for f in existing_files
+                    if isinstance(f, dict) and f.get('path')
+                }
+
+                final_files = []
+                kept_paths = set()
+                for file_entry in files:
+                    if not isinstance(file_entry, dict):
+                        continue
+                    # Существующий сохраненный файл (доверяем только путям, уже привязанным к этой задаче)
+                    if file_entry.get('path') and not file_entry.get('base64'):
+                        entry_path = str(file_entry.get('path'))
+                        if entry_path in existing_by_path:
+                            final_files.append(existing_by_path[entry_path])
+                            kept_paths.add(entry_path)
+                        continue
+
+                    # Новый загруженный файл в base64
+                    if file_entry.get('base64') and file_entry.get('name'):
+                        original_name = str(file_entry['name']).strip()
+                        ext = get_safe_extension(original_name, ALLOWED_DOCUMENT_EXTENSIONS)
+                        if not ext:
+                            return jsonify({
+                                'success': False,
+                                'message': f'Недопустимый формат файла: {original_name}'
+                            }), 400
+
+                        base64_str = str(file_entry['base64'])
+                        data_str = base64_str.split(',', 1)[1] if ',' in base64_str else base64_str
+                        try:
+                            file_bytes = base64.b64decode(data_str)
+                        except Exception:
+                            return jsonify({
+                                'success': False,
+                                'message': f'Не удалось прочитать файл: {original_name}'
+                            }), 400
+
+                        if len(file_bytes) < 10:
+                            continue
+                        if len(file_bytes) > MAX_PERSONAL_FILE_BYTES:
+                            return jsonify({
+                                'success': False,
+                                'message': f'Файл {original_name} превышает 20 МБ'
+                            }), 400
+
+                        os.makedirs(upload_dir, exist_ok=True)
+                        filename = f"task_{uuid.uuid4().hex[:8]}_{datetime.now().strftime('%Y%m%d%H%M%S')}.{ext}"
+                        filepath = os.path.join(upload_dir, filename)
+                        with open(filepath, 'wb') as f:
+                            f.write(file_bytes)
+
+                        final_files.append({
+                            'name': original_name,
+                            'path': f"/uploads/personal_tasks/{filename}",
+                            'size': len(file_bytes)
+                        })
+
+                for old_path in existing_by_path:
+                    if old_path not in kept_paths:
+                        removed_file_paths.append(old_path)
+
+                task.files = json.dumps(final_files, ensure_ascii=False) if final_files else None
+
+            if items_payload is not None and isinstance(items_payload, list):
+                existing_items = db.query(TaskItem).filter(TaskItem.task_id == task_id).all()
+                existing_items_by_id = {item.id: item for item in existing_items}
+                kept_item_ids = set()
+
+                for raw_item in items_payload:
+                    if isinstance(raw_item, str):
+                        text_val = raw_item.strip()
+                        if text_val:
+                            db.add(TaskItem(
+                                task_id=task_id,
+                                text=text_val,
+                                is_completed=False,
+                                created_at=datetime.utcnow()
+                            ))
+                    elif isinstance(raw_item, dict):
+                        text_val = str(raw_item.get('text') or '').strip()
+                        if not text_val:
+                            continue
+                        raw_id = raw_item.get('id')
+                        if raw_id is not None:
+                            try:
+                                item_id_int = int(raw_id)
+                            except (TypeError, ValueError):
+                                item_id_int = None
+                            if item_id_int in existing_items_by_id:
+                                existing_items_by_id[item_id_int].text = text_val
+                                kept_item_ids.add(item_id_int)
+                                continue
+                        db.add(TaskItem(
+                            task_id=task_id,
+                            text=text_val,
+                            is_completed=False,
+                            created_at=datetime.utcnow()
+                        ))
+
+                for old_id, old_item in existing_items_by_id.items():
+                    if old_id not in kept_item_ids:
+                        db.delete(old_item)
+
+                db.flush()
+                updated_items = db.query(TaskItem).filter(TaskItem.task_id == task_id).all()
+                if updated_items:
+                    if all(i.is_completed for i in updated_items):
+                        task.status = 'completed'
+                    else:
+                        task.status = 'active'
 
             task.updated_at = datetime.utcnow()
             db.commit()
@@ -396,6 +572,18 @@ def register_personal_tasks_routes(app):
             task_dict['items_count'] = len(items)
             task_dict['completed_items_count'] = sum(1 for i in items if i.is_completed)
             task_dict['has_items'] = len(items) > 0
+
+        # Безопасно удаляем открепленные файлы с диска только внутри upload_dir
+        for old_path in removed_file_paths:
+            try:
+                fname = os.path.basename(str(old_path))
+                if not fname:
+                    continue
+                candidate = os.path.realpath(os.path.join(upload_dir, fname))
+                if candidate.startswith(upload_dir_real + os.sep) and os.path.isfile(candidate):
+                    os.remove(candidate)
+            except Exception as e:
+                print(f"[PersonalTasks] Ошибка удаления файла {old_path}: {e}")
 
         sse_publisher.publish('personal_task_updated', {
             'task_id': task_id,

@@ -80,11 +80,126 @@
   padding-right: 40px;
 }
 
+.gallery-modal-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
 .gallery-modal-header h2 {
-  margin: 0 0 8px 0;
+  margin: 0;
   font-size: 24px;
   font-weight: 700;
   color: var(--text-primary);
+}
+
+.gallery-modal-edit-card-btn {
+  padding: 6px 14px;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.gallery-modal-edit-card-btn:hover {
+  background: var(--bg-muted);
+  border-color: var(--primary);
+}
+
+.gallery-modal-edit-form {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.gallery-modal-edit-field {
+  margin-bottom: 12px;
+}
+
+.gallery-modal-edit-field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.gallery-modal-edit-field > input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: 8px;
+  font-size: 15px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.gallery-modal-edit-field > input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.gallery-modal-edit-error {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+  font-size: 13px;
+}
+
+.gallery-modal-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.gallery-modal-edit-cancel {
+  padding: 8px 16px;
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.gallery-modal-edit-cancel:hover {
+  background: var(--border-color);
+  color: var(--text-primary);
+}
+
+.gallery-modal-edit-save {
+  padding: 8px 18px;
+  background: var(--primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gallery-modal-edit-save:hover {
+  background: var(--primary-hover);
+}
+
+.gallery-modal-edit-save:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .gallery-modal-meta {
@@ -212,13 +327,6 @@
   border-left: 3px solid var(--primary);
 }
 
-.gallery-modal-description p {
-  margin: 0;
-  font-size: 15px;
-  color: var(--text-primary);
-  line-height: 1.6;
-}
-
 /* === Комментарии === */
 .gallery-modal-comments {
   border-top: 1px solid var(--border-color);
@@ -276,6 +384,8 @@
   color: var(--text-primary);
   line-height: 1.5;
   margin-bottom: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .gallery-modal-comment-actions {
@@ -369,31 +479,16 @@
 /* === Форма добавления комментария === */
 .gallery-modal-comment-input {
   display: flex;
-  gap: 12px;
-  align-items: flex-end;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.gallery-modal-comment-input textarea {
-  flex: 1;
-  padding: 10px 14px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-  border-radius: 8px;
-  font-size: 14px;
-  font-family: inherit;
-  resize: vertical;
-  min-height: 50px;
-  transition: border-color 0.2s;
+.gallery-modal-comment-submit-row {
+  display: flex;
+  justify-content: flex-end;
 }
 
-.gallery-modal-comment-input textarea:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
-}
-
-.gallery-modal-comment-input button {
+.gallery-modal-comment-submit-row button {
   padding: 10px 24px;
   background: var(--primary);
   color: #ffffff;
@@ -404,14 +499,13 @@
   cursor: pointer;
   transition: background 0.2s;
   white-space: nowrap;
-  height: fit-content;
 }
 
-.gallery-modal-comment-input button:hover {
+.gallery-modal-comment-submit-row button:hover {
   background: var(--primary-hover);
 }
 
-.gallery-modal-comment-input button:disabled {
+.gallery-modal-comment-submit-row button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -448,7 +542,7 @@
     gap: 8px;
   }
 
-  .gallery-modal-comment-input button {
+  .gallery-modal-comment-submit-row button {
     width: 100%;
   }
 }

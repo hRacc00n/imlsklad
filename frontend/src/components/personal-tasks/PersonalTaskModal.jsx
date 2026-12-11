@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useModal } from '../../contexts/ModalContext';
 import { useAuth } from '../../contexts/AuthContext';
-import ReactMarkdown from 'react-markdown';
+import FormattedText from '../common/FormattedText';
+import RichTextEditor from '../common/RichTextEditor';
 import TaskItemList from './TaskItemList';
 import FileList from '../common/FileList';
 import './PersonalTaskModal.css';
 
 function PersonalTaskModal() {
-  const { isOpen, task, closeModal, updateTask } = useModal();
+  const { isOpen, task, closeModal, updateTask, openTaskForm } = useModal();
   const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [comments, setComments] = useState([]);
@@ -23,18 +24,23 @@ function PersonalTaskModal() {
     }
   }, [isOpen, task?.id]);
 
+  // Синхронизируем подпункты, если задача обновилась (например, после редактирования)
+  useEffect(() => {
+    if (Array.isArray(task?.items)) {
+      setItems(task.items);
+    }
+  }, [task?.items]);
+
   const loadTaskData = async () => {
     if (!task?.id) return;
     try {
-      // Загружаем подпункты
-      const response = await fetch(`/api/personal-tasks/${task.id}`);
+      const response = await fetch(`/api/personal-tasks/${task.id}`, { credentials: 'include' });
       const data = await response.json();
       setItems(data.items || []);
-      
-      // Загружаем комментарии
-      const commentsResponse = await fetch(`/api/personal-tasks/${task.id}/comments`);
+
+      const commentsResponse = await fetch(`/api/personal-tasks/${task.id}/comments`, { credentials: 'include' });
       const commentsData = await commentsResponse.json();
-      setComments(commentsData || []);
+      setComments(Array.isArray(commentsData) ? commentsData : []);
     } catch (err) {
       console.error('Ошибка загрузки данных задачи:', err);
     }
@@ -60,6 +66,7 @@ function PersonalTaskModal() {
 
   const canToggleItems = isAuthor || isAdmin || isAssigned;
   const canComplete = !isActuallyCompleted && !hasItems && (isAuthor || isAssigned);
+  const canEdit = isAuthor || isAdmin;
   const canDelete = isAuthor || isAdmin;
 
   const isOverdue = task.is_overdue || false;
@@ -89,13 +96,31 @@ function PersonalTaskModal() {
     return dateStr;
   };
 
-  const handleToggleItem = async (itemId, isCompleted) => {
+  const handleOpenEdit = () => {
+    openTaskForm(
+      (updatedTask) => {
+        if (updatedTask) {
+          setItems(updatedTask.items || []);
+          if (updateTask) {
+            updateTask(updatedTask);
+          }
+          window.dispatchEvent(new CustomEvent('sse-message', {
+            detail: { type: 'personal_task_updated', task_id: updatedTask.id, task: updatedTask }
+          }));
+        }
+      },
+      { ...task, items }
+    );
+  };
+
+  const handleToggleItem = async (itemId, isCompletedVal) => {
     try {
       const response = await fetch(`/api/personal-tasks/items/${itemId}`, {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          is_completed: isCompleted,
+          is_completed: isCompletedVal,
           user_name: user?.name || '',
         }),
       });
@@ -116,6 +141,7 @@ function PersonalTaskModal() {
     try {
       const response = await fetch(`/api/personal-tasks/${task.id}/complete`, {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_name: user?.name }),
       });
@@ -139,13 +165,13 @@ function PersonalTaskModal() {
     try {
       const response = await fetch(`/api/personal-tasks/${task.id}`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ author: user?.name }),
       });
       const data = await response.json();
       if (data.success) {
         closeModal();
-        // Отправляем SSE событие для обновления списка
         window.dispatchEvent(new CustomEvent('sse-message', {
           detail: { type: 'personal_task_deleted', task_id: task.id }
         }));
@@ -164,6 +190,7 @@ function PersonalTaskModal() {
     try {
       const response = await fetch(`/api/personal-tasks/${task.id}/comments`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           author: user?.name || 'Неизвестно',
@@ -189,6 +216,7 @@ function PersonalTaskModal() {
     try {
       const response = await fetch(`/api/personal-tasks/comments/${commentId}`, {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           author: user?.name,
@@ -214,6 +242,7 @@ function PersonalTaskModal() {
     try {
       const response = await fetch(`/api/personal-tasks/comments/${commentId}`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ author: user?.name }),
       });
@@ -274,7 +303,7 @@ function PersonalTaskModal() {
 
           {task.description && (
             <div className="personal-task-modal-description">
-              <ReactMarkdown>{task.description}</ReactMarkdown>
+              <FormattedText text={task.description} />
             </div>
           )}
 
@@ -310,6 +339,14 @@ function PersonalTaskModal() {
                 ✅ Выполнить задачу
               </button>
             )}
+            {canEdit && (
+              <button
+                className="personal-task-modal-edit-btn"
+                onClick={handleOpenEdit}
+              >
+                ✏️ Редактировать
+              </button>
+            )}
             {canDelete && (
               <button
                 className="personal-task-modal-delete-btn"
@@ -342,14 +379,22 @@ function PersonalTaskModal() {
 
                     {editingCommentId === comment.id ? (
                       <div className="personal-task-modal-comment-edit">
-                        <textarea
+                        <RichTextEditor
                           value={editingCommentText}
-                          onChange={(e) => setEditingCommentText(e.target.value)}
-                          rows={2}
+                          onChange={setEditingCommentText}
+                          placeholder="Редактировать комментарий... Enter — перенос строки"
+                          rows={3}
+                          compact
+                          onSubmitShortcut={() => {
+                            if (editingCommentText.trim()) {
+                              handleEditComment(comment.id, editingCommentText);
+                            }
+                          }}
                         />
                         <div className="personal-task-modal-comment-edit-actions">
-                          <button onClick={() => setEditingCommentId(null)}>Отмена</button>
+                          <button type="button" onClick={() => setEditingCommentId(null)}>Отмена</button>
                           <button
+                            type="button"
                             onClick={() => handleEditComment(comment.id, editingCommentText)}
                             disabled={!editingCommentText.trim()}
                           >
@@ -360,7 +405,7 @@ function PersonalTaskModal() {
                     ) : (
                       <>
                         <div className="personal-task-modal-comment-text">
-                          {comment.text}
+                          <FormattedText text={comment.text} compact />
                         </div>
                         {user?.name === comment.author && (
                           <div className="personal-task-modal-comment-actions">
@@ -370,12 +415,14 @@ function PersonalTaskModal() {
                                 setEditingCommentText(comment.text);
                               }}
                               className="personal-task-modal-comment-edit-btn"
+                              title="Редактировать"
                             >
                               ✏️
                             </button>
                             <button
                               onClick={() => handleDeleteComment(comment.id)}
                               className="personal-task-modal-comment-delete-btn"
+                              title="Удалить"
                             >
                               🗑️
                             </button>
@@ -389,25 +436,24 @@ function PersonalTaskModal() {
             )}
 
             <div className="personal-task-modal-comment-input">
-              <textarea
+              <RichTextEditor
                 value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Написать комментарий..."
-                rows={2}
+                onChange={setCommentText}
+                placeholder="Написать комментарий... Enter — перенос строки, Ctrl+Enter — отправить"
+                rows={3}
+                compact
                 disabled={isSubmittingComment}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendComment();
-                  }
-                }}
+                onSubmitShortcut={handleSendComment}
               />
-              <button
-                onClick={handleSendComment}
-                disabled={!commentText.trim() || isSubmittingComment}
-              >
-                {isSubmittingComment ? 'Отправка...' : 'Отправить'}
-              </button>
+              <div className="personal-task-modal-comment-submit-row">
+                <button
+                  type="button"
+                  onClick={handleSendComment}
+                  disabled={!commentText.trim() || isSubmittingComment}
+                >
+                  {isSubmittingComment ? 'Отправка...' : 'Отправить'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

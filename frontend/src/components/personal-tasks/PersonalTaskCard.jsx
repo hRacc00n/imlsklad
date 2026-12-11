@@ -1,7 +1,7 @@
-import ReactMarkdown from 'react-markdown';
+import FormattedText from '../common/FormattedText';
 import './PersonalTaskCard.css';
 
-function PersonalTaskCard({ task, currentUser, onClick, onComplete, onDelete }) {
+function PersonalTaskCard({ task, currentUser, onClick, onComplete, onEdit, onDelete }) {
   const {
     id,
     title,
@@ -19,12 +19,12 @@ function PersonalTaskCard({ task, currentUser, onClick, onComplete, onDelete }) 
   } = task;
 
   const isAuthor = currentUser?.name === author;
+  const isAdmin = currentUser?.role === 'admin';
   const isAssigned = assigned_to.includes(currentUser?.name);
   const isCompleted = status === 'completed';
   const hasItems = items_count > 0;
   const allItemsCompleted = hasItems && completed_items_count === items_count;
 
-  // Если есть подпункты и все выполнены - задача завершена
   const isActuallyCompleted = isCompleted || (hasItems && allItemsCompleted);
 
   const getStatusLabel = () => {
@@ -41,6 +41,11 @@ function PersonalTaskCard({ task, currentUser, onClick, onComplete, onDelete }) 
     }
   };
 
+  const handleEdit = (e) => {
+    e.stopPropagation();
+    if (onEdit) onEdit(task);
+  };
+
   const handleDelete = (e) => {
     e.stopPropagation();
     if (onDelete) onDelete(id);
@@ -51,11 +56,9 @@ function PersonalTaskCard({ task, currentUser, onClick, onComplete, onDelete }) 
     return dateStr;
   };
 
-  // Проверяем, может ли пользователь выполнить задачу (автор или исполнитель, и нет подпунктов)
   const canComplete = !isActuallyCompleted && !hasItems && (isAuthor || isAssigned);
-
-  // Проверяем, может ли пользователь удалить задачу (только автор)
-  const canDelete = isAuthor;
+  const canEdit = (isAuthor || isAdmin) && Boolean(onEdit);
+  const canDelete = isAuthor || isAdmin;
 
   const getPriorityColor = () => {
     switch (priority) {
@@ -79,15 +82,26 @@ function PersonalTaskCard({ task, currentUser, onClick, onComplete, onDelete }) 
     <div className="personal-task-card" onClick={() => onClick && onClick(task)}>
       <div className={`personal-task-status-bar ${statusInfo.class}`}>
         <span>{statusInfo.label}</span>
-        {canDelete && (
-          <button
-            className="personal-task-delete-btn"
-            onClick={handleDelete}
-            title="Удалить задачу"
-          >
-            🗑️
-          </button>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          {canEdit && (
+            <button
+              className="personal-task-delete-btn"
+              onClick={handleEdit}
+              title="Редактировать задачу"
+            >
+              ✏️
+            </button>
+          )}
+          {canDelete && (
+            <button
+              className="personal-task-delete-btn"
+              onClick={handleDelete}
+              title="Удалить задачу"
+            >
+              🗑️
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="personal-task-card-body">
@@ -105,7 +119,6 @@ function PersonalTaskCard({ task, currentUser, onClick, onComplete, onDelete }) 
           )}
         </div>
 
-        {/* Срок выполнения и приоритет */}
         <div className="personal-task-due">
           {due_date && (
             <span className={`personal-task-due-date ${is_overdue && !isActuallyCompleted ? 'overdue' : ''}`}>
@@ -120,7 +133,7 @@ function PersonalTaskCard({ task, currentUser, onClick, onComplete, onDelete }) 
 
         {description && (
           <div className="personal-task-description">
-            <ReactMarkdown>{description}</ReactMarkdown>
+            <FormattedText text={description} compact maxLength={200} />
           </div>
         )}
 

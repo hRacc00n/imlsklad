@@ -1,26 +1,64 @@
 import { useState, useEffect } from 'react';
+import RichTextEditor from '../common/RichTextEditor';
 import './NewsFormModal.css';
 
-function NewsFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmitting = false }) {
+function normalizeDateForInput(dateStr) {
+  if (!dateStr) return '';
+  const str = String(dateStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) {
+    return str.slice(0, 16);
+  }
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(str)) {
+    return str.slice(0, 16).replace(' ', 'T');
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return `${str}T09:00`;
+  }
+  const date = new Date(str);
+  if (Number.isNaN(date.getTime())) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+function NewsFormModal({
+  isOpen,
+  onClose,
+  onSubmit,
+  currentUser,
+  isSubmitting = false,
+  initialNews = null,
+}) {
+  const isEditMode = Boolean(initialNews?.id);
+
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [showFrom, setShowFrom] = useState('');
   const [showTo, setShowTo] = useState('');
   const [error, setError] = useState('');
-  const [showHelp, setShowHelp] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
-      setTitle('');
-      setContent('');
-      setEventDate('');
-      setShowFrom('');
-      setShowTo('');
       setError('');
-      setShowHelp(false);
+      if (initialNews?.id) {
+        setTitle(initialNews.title || '');
+        setContent(initialNews.content || '');
+        setEventDate(normalizeDateForInput(initialNews.event_date || initialNews.date));
+        setShowFrom(normalizeDateForInput(initialNews.show_from || initialNews.event_date || initialNews.date));
+        setShowTo(normalizeDateForInput(initialNews.show_to || initialNews.event_date || initialNews.date));
+      } else {
+        setTitle('');
+        setContent('');
+        setEventDate('');
+        setShowFrom('');
+        setShowTo('');
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, initialNews]);
 
   if (!isOpen) return null;
 
@@ -44,6 +82,10 @@ function NewsFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmitting = 
       setError('Укажите период показа');
       return;
     }
+    if (showFrom > showTo) {
+      setError('Дата начала показа не может быть позже даты окончания');
+      return;
+    }
 
     onSubmit({
       title: title.trim(),
@@ -55,22 +97,11 @@ function NewsFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmitting = 
     });
   };
 
-  const normalizeDateForInput = (dateStr) => {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${year}-${month}-${day}T${hours}:${minutes}`;
-  };
-
   return (
     <div className="news-modal-overlay" onClick={onClose}>
       <div className="news-modal-content" onClick={(e) => e.stopPropagation()}>
         <button className="news-modal-close" onClick={onClose}>✕</button>
-        <h2>📰 Создать новость</h2>
+        <h2>{isEditMode ? '✏️ Редактировать новость' : '📰 Создать новость'}</h2>
 
         <form onSubmit={handleSubmit}>
           <div className="news-form-group">
@@ -86,34 +117,12 @@ function NewsFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmitting = 
           </div>
 
           <div className="news-form-group">
-            <label>
-              Текст новости *
-              <button
-                type="button"
-                className="news-help-btn"
-                onClick={() => setShowHelp(!showHelp)}
-              >
-                ?
-              </button>
-            </label>
-            {showHelp && (
-              <div className="news-help-box">
-                <p><strong>Markdown — простой язык разметки:</strong></p>
-                <ul>
-                  <li><code>**жирный текст**</code> → <strong>жирный текст</strong></li>
-                  <li><code>*курсив*</code> → <em>курсив</em></li>
-                  <li><code># Заголовок</code> → заголовок</li>
-                  <li><code>- пункт списка</code> → список</li>
-                  <li>Пустые строки создают новые абзацы</li>
-                </ul>
-              </div>
-            )}
-            <textarea
+            <label>Текст новости *</label>
+            <RichTextEditor
               value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Введите текст новости (поддерживается Markdown)"
+              onChange={setContent}
+              placeholder="Введите текст новости... Enter — перенос строки"
               rows={6}
-              required
               disabled={isSubmitting}
             />
           </div>
@@ -122,7 +131,7 @@ function NewsFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmitting = 
             <label>Дата события *</label>
             <input
               type="datetime-local"
-              value={normalizeDateForInput(eventDate)}
+              value={eventDate}
               onChange={(e) => setEventDate(e.target.value)}
               required
               disabled={isSubmitting}
@@ -134,7 +143,7 @@ function NewsFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmitting = 
               <label>Показывать с *</label>
               <input
                 type="datetime-local"
-                value={normalizeDateForInput(showFrom)}
+                value={showFrom}
                 onChange={(e) => setShowFrom(e.target.value)}
                 required
                 disabled={isSubmitting}
@@ -144,7 +153,7 @@ function NewsFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmitting = 
               <label>Показывать по *</label>
               <input
                 type="datetime-local"
-                value={normalizeDateForInput(showTo)}
+                value={showTo}
                 onChange={(e) => setShowTo(e.target.value)}
                 required
                 disabled={isSubmitting}
@@ -168,7 +177,9 @@ function NewsFormModal({ isOpen, onClose, onSubmit, currentUser, isSubmitting = 
               className="news-form-submit"
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Создание...' : '📰 Создать новость'}
+              {isSubmitting
+                ? (isEditMode ? 'Сохранение...' : 'Создание...')
+                : (isEditMode ? '💾 Сохранить изменения' : '📰 Создать новость')}
             </button>
           </div>
         </form>

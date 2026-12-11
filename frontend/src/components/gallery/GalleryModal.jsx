@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import PhotoUploader from '../common/PhotoUploader';
 import ImageGallery from '../common/ImageGallery';
+import FormattedText from '../common/FormattedText';
+import RichTextEditor from '../common/RichTextEditor';
 import './GalleryModal.css';
 
-function GalleryModal({ 
-  isOpen, 
-  album, 
-  onClose, 
-  onUpdate, 
+function GalleryModal({
+  isOpen,
+  album,
+  onClose,
+  onUpdate,
   onAddComment,
   currentUser,
   userRole,
@@ -16,7 +18,12 @@ function GalleryModal({
   onCommentDelete,
   isSubmitting = false,
 }) {
+  const [city, setCity] = useState('');
   const [description, setDescription] = useState('');
+  const [isEditingCard, setIsEditingCard] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [isSavingCard, setIsSavingCard] = useState(false);
+
   const [newPhotos, setNewPhotos] = useState([]);
   const [isAddingPhotos, setIsAddingPhotos] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -28,40 +35,68 @@ function GalleryModal({
 
   useEffect(() => {
     if (album) {
+      setCity(album.city || '');
       setDescription(album.description || '');
       setNewPhotos([]);
+      setIsEditingCard(false);
+      setEditError('');
     }
   }, [album]);
 
   if (!isOpen || !album) return null;
 
-  const canEdit = currentUser?.name === album.author;
-  const canDelete = currentUser?.name === album.author || userRole === 'admin';
+  const canEdit = currentUser?.name === album.author || userRole === 'admin';
 
-  const handleSave = async () => {
-    if (newPhotos.length === 0 && description === album.description) {
-      alert('Нет изменений для сохранения');
+  const handleSaveCardDetails = async () => {
+    const trimmedCity = city.trim();
+    if (!trimmedCity) {
+      setEditError('Укажите наименование карточки');
       return;
     }
-    
+
+    setEditError('');
+    setIsSavingCard(true);
+    try {
+      await onUpdate(album.id, {
+        city: trimmedCity,
+        description,
+        photos: [],
+        author: currentUser?.name,
+      });
+      setIsEditingCard(false);
+    } finally {
+      setIsSavingCard(false);
+    }
+  };
+
+  const handleCancelEditCard = () => {
+    setCity(album.city || '');
+    setDescription(album.description || '');
+    setEditError('');
+    setIsEditingCard(false);
+  };
+
+  const handleSavePhotos = async () => {
+    if (newPhotos.length === 0) {
+      return;
+    }
+
     await onUpdate(album.id, {
-      description: description,
       photos: newPhotos,
       author: currentUser?.name,
     });
-    
+
     setNewPhotos([]);
     setIsAddingPhotos(false);
-    
-    // Отправляем SSE событие об обновлении
+
     window.dispatchEvent(new CustomEvent('sse-message', {
-      detail: { 
-        type: 'gallery_updated', 
-        data: { 
-          action: 'updated', 
-          album_id: album.id 
-        } 
-      }
+      detail: {
+        type: 'gallery_updated',
+        data: {
+          action: 'updated',
+          album_id: album.id,
+        },
+      },
     }));
   };
 
@@ -96,6 +131,7 @@ function GalleryModal({
   const formatDate = (dateStr) => {
     if (!dateStr) return '';
     const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return String(dateStr);
     return date.toLocaleString('ru-RU', {
       day: '2-digit',
       month: '2-digit',
@@ -113,14 +149,76 @@ function GalleryModal({
         <button className="gallery-modal-close" onClick={onClose}>✕</button>
 
         <div className="gallery-modal-body">
-          {/* Заголовок */}
+          {/* Заголовок и редактирование наименования/описания */}
           <div className="gallery-modal-header">
-            <h2>{album.city}</h2>
-            <div className="gallery-modal-meta">
-              <span>📅 {formatDate(album.date)}</span>
-              <span>👤 {album.author}</span>
-              <span>📸 {album.photos_count || 0} фото</span>
-            </div>
+            {isEditingCard ? (
+              <div className="gallery-modal-edit-form">
+                <div className="gallery-modal-edit-field">
+                  <label>Наименование карточки *</label>
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => {
+                      setCity(e.target.value);
+                      setEditError('');
+                    }}
+                    placeholder="Например: Москва, Склад №2..."
+                    disabled={isSavingCard}
+                  />
+                </div>
+                <div className="gallery-modal-edit-field">
+                  <label>Описание</label>
+                  <RichTextEditor
+                    value={description}
+                    onChange={setDescription}
+                    placeholder="Описание отгрузки... Enter — перенос строки"
+                    rows={3}
+                    compact
+                    disabled={isSavingCard}
+                  />
+                </div>
+                {editError && <div className="gallery-modal-edit-error">{editError}</div>}
+                <div className="gallery-modal-edit-actions">
+                  <button
+                    type="button"
+                    className="gallery-modal-edit-cancel"
+                    onClick={handleCancelEditCard}
+                    disabled={isSavingCard}
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    className="gallery-modal-edit-save"
+                    onClick={handleSaveCardDetails}
+                    disabled={isSavingCard}
+                  >
+                    {isSavingCard ? 'Сохранение...' : '💾 Сохранить'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="gallery-modal-title-row">
+                  <h2>{album.city}</h2>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="gallery-modal-edit-card-btn"
+                      onClick={() => setIsEditingCard(true)}
+                      title="Редактировать наименование и описание"
+                    >
+                      ✏️ Редактировать
+                    </button>
+                  )}
+                </div>
+                <div className="gallery-modal-meta">
+                  <span>📅 {formatDate(album.date)}</span>
+                  <span>👤 {album.author}</span>
+                  <span>📸 {album.photos_count || allPhotos.length || 0} фото</span>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Фотографии */}
@@ -128,8 +226,8 @@ function GalleryModal({
             {allPhotos.length > 0 ? (
               <div className="gallery-modal-photos-grid">
                 {allPhotos.map((photo, index) => (
-                  <div 
-                    key={index} 
+                  <div
+                    key={index}
                     className="gallery-modal-photo-item"
                     onClick={() => handlePhotoClick(index)}
                   >
@@ -144,26 +242,25 @@ function GalleryModal({
             )}
           </div>
 
-          {/* Добавление фото */}
           {/* Добавление фото (доступно всем пользователям) */}
           <div className="gallery-modal-add-photos">
-            <button 
+            <button
               className="gallery-modal-add-photos-btn"
               onClick={() => setIsAddingPhotos(!isAddingPhotos)}
             >
               {isAddingPhotos ? '✕ Скрыть' : '➕ Добавить фотографии'}
             </button>
-            
+
             {isAddingPhotos && (
               <div className="gallery-modal-photo-uploader">
-                <PhotoUploader 
+                <PhotoUploader
                   onPhotosChange={setNewPhotos}
                   existingPhotos={[]}
                 />
                 {newPhotos.length > 0 && (
-                  <button 
+                  <button
                     className="gallery-modal-save-btn"
-                    onClick={handleSave}
+                    onClick={handleSavePhotos}
                     disabled={isSubmitting}
                   >
                     {isSubmitting ? 'Сохранение...' : '💾 Сохранить фото'}
@@ -174,16 +271,16 @@ function GalleryModal({
           </div>
 
           {/* Описание */}
-          {album.description && (
+          {!isEditingCard && album.description && (
             <div className="gallery-modal-description">
-              <p>{album.description}</p>
+              <FormattedText text={album.description} />
             </div>
           )}
 
           {/* Комментарии */}
           <div className="gallery-modal-comments">
             <h4>💬 Комментарии ({comments.length})</h4>
-            
+
             {comments.length === 0 ? (
               <p className="gallery-modal-no-comments">Нет комментариев</p>
             ) : (
@@ -199,17 +296,25 @@ function GalleryModal({
                         {comment.is_edited && ' (ред.)'}
                       </span>
                     </div>
-                    
+
                     {editingCommentId === comment.id ? (
                       <div className="gallery-modal-comment-edit">
-                        <textarea
+                        <RichTextEditor
                           value={editingCommentText}
-                          onChange={(e) => setEditingCommentText(e.target.value)}
-                          rows={2}
+                          onChange={setEditingCommentText}
+                          placeholder="Редактировать комментарий... Enter — перенос строки"
+                          rows={3}
+                          compact
+                          onSubmitShortcut={() => {
+                            if (editingCommentText.trim()) {
+                              handleEditComment(comment.id, editingCommentText);
+                            }
+                          }}
                         />
                         <div className="gallery-modal-comment-edit-actions">
-                          <button onClick={() => setEditingCommentId(null)}>Отмена</button>
-                          <button 
+                          <button type="button" onClick={() => setEditingCommentId(null)}>Отмена</button>
+                          <button
+                            type="button"
                             onClick={() => handleEditComment(comment.id, editingCommentText)}
                             disabled={!editingCommentText.trim()}
                           >
@@ -220,22 +325,24 @@ function GalleryModal({
                     ) : (
                       <>
                         <div className="gallery-modal-comment-text">
-                          {comment.text}
+                          <FormattedText text={comment.text} compact />
                         </div>
                         {currentUser?.name === comment.author && (
                           <div className="gallery-modal-comment-actions">
-                            <button 
+                            <button
                               onClick={() => {
                                 setEditingCommentId(comment.id);
                                 setEditingCommentText(comment.text);
                               }}
                               className="gallery-modal-comment-edit-btn"
+                              title="Редактировать"
                             >
                               ✏️
                             </button>
-                            <button 
+                            <button
                               onClick={() => handleDeleteComment(comment.id)}
                               className="gallery-modal-comment-delete-btn"
+                              title="Удалить"
                             >
                               🗑️
                             </button>
@@ -250,25 +357,24 @@ function GalleryModal({
 
             {/* Форма добавления комментария */}
             <div className="gallery-modal-comment-input">
-              <textarea
+              <RichTextEditor
                 value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Написать комментарий..."
-                rows={2}
+                onChange={setCommentText}
+                placeholder="Написать комментарий... Enter — перенос строки, Ctrl+Enter — отправить"
+                rows={3}
+                compact
                 disabled={isSubmittingComment}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendComment();
-                  }
-                }}
+                onSubmitShortcut={handleSendComment}
               />
-              <button 
-                onClick={handleSendComment}
-                disabled={!commentText.trim() || isSubmittingComment}
-              >
-                {isSubmittingComment ? 'Отправка...' : 'Отправить'}
-              </button>
+              <div className="gallery-modal-comment-submit-row">
+                <button
+                  type="button"
+                  onClick={handleSendComment}
+                  disabled={!commentText.trim() || isSubmittingComment}
+                >
+                  {isSubmittingComment ? 'Отправка...' : 'Отправить'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

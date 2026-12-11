@@ -529,6 +529,74 @@ def register_calendar_routes(app):
             'success': True,
             'news': news_dict
         }), 201
+
+    # ===== НОВОСТИ: PUT обновить новость (только автор или админ) =====
+    @app.route('/api/calendar/news/<int:news_id>', methods=['PUT'])
+    @login_required
+    def update_news(news_id):
+        current_user = get_current_user()
+        data = request.get_json(silent=True) or {}
+
+        title = data.get('title')
+        content = data.get('content')
+        event_date = data.get('event_date')
+        show_from = data.get('show_from')
+        show_to = data.get('show_to')
+
+        with get_db() as db:
+            news = db.query(News).filter(News.id == news_id).first()
+            if not news:
+                return jsonify({'success': False, 'message': 'Новость не найдена'}), 404
+
+            if news.author != current_user['name'] and not is_current_user_admin():
+                return jsonify({'success': False, 'message': 'Нет прав на редактирование'}), 403
+
+            if title is not None:
+                cleaned_title = str(title).strip()
+                if not cleaned_title:
+                    return jsonify({'success': False, 'message': 'Укажите заголовок новости'}), 400
+                news.title = cleaned_title
+
+            if content is not None:
+                cleaned_content = str(content).strip()
+                if not cleaned_content:
+                    return jsonify({'success': False, 'message': 'Укажите текст новости'}), 400
+                news.content = cleaned_content
+
+            parsed_event_date = news.event_date
+            parsed_show_from = news.show_from
+            parsed_show_to = news.show_to
+
+            try:
+                if event_date is not None:
+                    parsed_event_date = datetime.fromisoformat(str(event_date).replace('T', ' '))
+                if show_from is not None:
+                    parsed_show_from = datetime.fromisoformat(str(show_from).replace('T', ' '))
+                if show_to is not None:
+                    parsed_show_to = datetime.fromisoformat(str(show_to).replace('T', ' '))
+            except Exception:
+                return jsonify({'success': False, 'message': 'Неверный формат даты'}), 400
+
+            if parsed_show_from and parsed_show_to and parsed_show_from > parsed_show_to:
+                return jsonify({'success': False, 'message': 'Дата начала показа не может быть позже даты окончания'}), 400
+
+            news.event_date = parsed_event_date
+            news.show_from = parsed_show_from
+            news.show_to = parsed_show_to
+            news.updated_at = datetime.utcnow()
+            db.commit()
+            db.refresh(news)
+            news_dict = news.to_dict()
+
+        sse_publisher.publish('news_updated', {
+            'news_id': news_id,
+            'news': news_dict
+        })
+
+        return jsonify({
+            'success': True,
+            'news': news_dict
+        }), 200
     
     # ===== НОВОСТИ: PUT скрыть/показать новость (только админ) =====
     @app.route('/api/calendar/news/<int:news_id>/hide', methods=['PUT'])

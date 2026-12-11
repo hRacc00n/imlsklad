@@ -157,12 +157,13 @@ def register_gallery_routes(app):
             
             return jsonify(album.to_dict()), 200
     
-    # ===== PUT: Обновить альбом (добавить фото, изменить описание) =====
+    # ===== PUT: Обновить альбом (изменить наименование, описание, добавить фото) =====
     @app.route('/api/gallery/<int:album_id>', methods=['PUT'])
     @login_required
     def update_gallery_album(album_id):
         current_user = get_current_user()
         data = request.get_json(silent=True) or {}
+        city = data.get('city')
         description = data.get('description')
         photos = data.get('photos', [])
         author = current_user['name']
@@ -172,17 +173,32 @@ def register_gallery_routes(app):
             if not album:
                 return jsonify({'success': False, 'message': 'Альбом не найден'}), 404
             
+            city_clean = None
+            city_changed = False
+            if city is not None:
+                city_clean = str(city).strip()
+                if not city_clean:
+                    return jsonify({'success': False, 'message': 'Укажите наименование карточки'}), 400
+                city_changed = city_clean != (album.city or '')
+
+            description_clean = None
+            description_changed = False
+            if description is not None:
+                description_clean = str(description)
+                description_changed = description_clean != (album.description or '')
+
             if (
-                description is not None
-                and description != album.description
+                (city_changed or description_changed)
                 and album.author != author
                 and not is_current_user_admin()
             ):
-                return jsonify({'success': False, 'message': 'Только автор может менять описание'}), 403
+                return jsonify({'success': False, 'message': 'Только автор или администратор может редактировать карточку'}), 403
             
-            # Обновляем описание (только если оно изменилось)
-            if description is not None and description != album.description:
-                album.description = description
+            if city_changed:
+                album.city = city_clean
+
+            if description_changed:
+                album.description = description_clean
             
             # Сохраняем новые фото (может любой пользователь)
             if photos:
